@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f4e78">
+<title>Kho và Bảo hành</title>
+<style>
+:root{--bg:#f3f6fa;--card:#fff;--ink:#1f2d3d;--mut:#667085;--pri:#1f4e78;--pri2:#2e75b6;--ok:#2e9e4f;--warn:#d99100;--bad:#c0392b;--line:#e3e8ef}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink);font-size:15px}
+[hidden]{display:none!important}
+header{background:var(--pri);color:#fff;padding:10px 14px;padding-top:max(10px,env(safe-area-inset-top));display:flex;gap:10px;align-items:center;position:sticky;top:0;z-index:20}
+header b{flex:1;font-size:16px}header small{opacity:.85}
+header button{background:#ffffff26;color:#fff;border:0;border-radius:8px;padding:6px 10px}
+nav{display:flex;gap:6px;overflow-x:auto;padding:8px 10px;background:#fff;border-bottom:1px solid var(--line);position:sticky;top:48px;z-index:15}
+nav button{flex:0 0 auto;border:0;background:#eef2f7;border-radius:999px;padding:8px 14px;color:var(--ink);font-weight:600}
+nav button.on{background:var(--pri2);color:#fff}
+main{padding:12px;max-width:760px;margin:0 auto;padding-bottom:80px}
+.card{background:var(--card);border-radius:12px;padding:14px;margin-bottom:12px;box-shadow:0 1px 3px #0001}
+h2{font-size:17px;margin:0 0 10px;color:var(--pri)}h3{font-size:15px;margin:12px 0 6px}
+label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
+input,select,textarea{width:100%;padding:10px;border:1px solid #cfd8e3;border-radius:8px;font:inherit;background:#fff}
+textarea{min-height:70px}
+.row{display:flex;gap:8px;align-items:center}.row>*{flex:1}.row>.fit{flex:0 0 auto}
+button.btn,.btn{border:0;background:var(--pri2);color:#fff;border-radius:8px;padding:10px 14px;font:inherit;font-weight:600;cursor:pointer}
+.btn.sec{background:#e8eef6;color:var(--pri)}.btn.ghost{background:transparent;color:var(--pri);border:1px solid #cfd8e3}.btn.danger{background:#fbe9e7;color:var(--bad)}
+.btn.big{width:100%;padding:13px;margin-top:12px;font-size:16px}.btn:disabled{opacity:.5}
+.mono{font-family:ui-monospace,Menlo,Consolas,monospace}
+.badge{display:inline-block;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700;color:#fff}
+.b-ok{background:var(--ok)}.b-warn{background:var(--warn)}.b-bad{background:var(--bad)}.b-kho{background:var(--pri2)}.b-na{background:#8a94a6}
+.item{display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--line);padding:8px 0}.item:last-child{border:0}
+.item .t{flex:1;min-width:0;word-break:break-word}.item small{color:var(--mut);display:block}
+.kv{display:grid;grid-template-columns:120px 1fr;gap:6px 10px;font-size:14px}.kv>div:nth-child(odd){color:var(--mut)}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.stat{background:#f6f9fd;border-radius:10px;padding:10px}.stat b{display:block;font-size:22px;color:var(--pri)}.stat span{font-size:12px;color:var(--mut)}
+.err{color:var(--bad);font-size:13px}.hint{color:var(--mut);font-size:12px}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:7px 4px;border-bottom:1px solid var(--line)}th{color:var(--mut);font-weight:600;font-size:12px}td.n,th.n{text-align:right}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:10px;z-index:100;max-width:90%;opacity:0;pointer-events:none;transition:opacity .2s}
+#toast.show{opacity:1}#toast.err{background:var(--bad)}#toast.ok{background:var(--ok)}
+#scanOverlay{position:fixed;inset:0;background:#000d;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px;gap:12px}
+#reader{width:100%;max-width:420px;background:#000;border-radius:12px;overflow:hidden}
+#scanOverlay p{color:#fff;margin:0;text-align:center}
+dialog{border:0;border-radius:14px;padding:16px;width:min(92vw,420px)}dialog::backdrop{background:#0008}
+#login{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px;text-align:center}
+#login h1{color:var(--pri);margin:0;font-size:22px}
+.chip{display:inline-block;background:#eef2f7;border-radius:999px;padding:4px 10px;margin:2px;font-size:13px}
+#labels{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--lw,150px),1fr));gap:8px}
+.label{border:1px dashed #9aa7b8;border-radius:6px;padding:6px;text-align:center;background:#fff;break-inside:avoid;font-size:11px;line-height:1.25}
+.label .qr{display:flex;justify-content:center}.label .qr canvas,.label .qr img{width:var(--qs,26mm)!important;height:var(--qs,26mm)!important}
+.label b{display:block;font-size:12px;word-break:break-all}
+@media print{header,nav,#toast,#scanOverlay,.noprint,#login{display:none!important}body{background:#fff}main{padding:0;max-width:none}.card{box-shadow:none;padding:0;margin:0}.label{border:1px dashed #999}}
+</style>
+</head>
+<body>
+
+<section id="login" hidden>
+  <h1>Kho và Bảo hành</h1>
+  <p>Đăng nhập bằng tài khoản Google đã được cấp quyền.</p>
+  <div id="gbtn"></div>
+  <p id="loginMsg" class="err"></p>
+</section>
+
+<div id="app" hidden>
+  <header>
+    <b id="hCompany">Kho và Bảo hành</b>
+    <small id="hWho"></small>
+    <button id="btnOut">Thoát</button>
+  </header>
+  <nav id="tabs"></nav>
+  <main id="view"></main>
+</div>
+
+<div id="toast"></div>
+<div id="scanOverlay" hidden>
+  <div id="reader"></div>
+  <p id="scanHint">Đưa mã vạch 2D vào khung hình</p>
+  <button class="btn" id="scanStop">Xong</button>
+</div>
+<dialog id="dlg"></dialog>
+
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="sn-parser.js"></script>
+<script>
+'use strict';
+/* ===================== CẤU HÌNH: SỬA 2 DÒNG NÀY ===================== */
+```js
+   API_URL: 'https://script.google.com/macros/s/.../exec',
+   GOOGLE_CLIENT_ID: '....apps.googleusercontent.com'
+   ```
+/* ==================================================================== */
+
+const $ = (s, r = document) => r.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
+const todayIso = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+const fmtDate = iso => iso ? iso.split('-').reverse().join('/') : '';
+const short = (s, n = 40) => String(s).length > n ? String(s).slice(0, n) + '…' : String(s);
+
+const S = {
+  token: null, me: null, config: {}, products: [], customers: [], perms: [], tab: 'tracuu',
+  alwaysVerify: localStorage.getItem('alwaysVerify') === '1',
+  q: { text: '' },
+  in: { id: uid(), sp: '', sn: '', qty: 1, ngay: todayIso(), ncc: '', ghiChu: '', items: [] },
+  out: { id: uid(), kh: '', khText: '', ngay: todayIso(), ngayLap: todayIso(), congTrinh: '', link: '', ghiChu: '', sn: '', sp: '', qty: 1, items: [] },
+  bt: { sn: '', dev: null, ngay: todayIso(), noiDung: '', xuLy: '', link: '' },
+  tem: { text: '' }
+};
+const can = a => S.perms.indexOf(a) >= 0;
+
+/* ===================== Thông báo ===================== */
+let toastTimer;
+function toast(msg, type) {
+  const t = $('#toast'); t.textContent = msg; t.className = 'show ' + (type || '');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.className = '', type === 'err' ? 4500 : 2200);
+}
+
+/* ===================== Đăng nhập Google ===================== */
+function jwtExp(tok) {
+  try { return JSON.parse(atob(tok.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).exp * 1000; } catch (e) { return 0; }
+}
+function showLogin(msg) {
+  $('#app').hidden = true; $('#login').hidden = false; $('#loginMsg').textContent = msg || '';
+}
+function logout(msg) {
+  S.token = null; sessionStorage.removeItem('tk');
+  if (window.google && google.accounts) google.accounts.id.disableAutoSelect();
+  showLogin(msg);
+}
+function onCredential(resp) {
+  S.token = resp.credential; sessionStorage.setItem('tk', S.token);
+  if (S.refreshResolve) { S.refreshResolve(true); S.refreshResolve = null; return; }
+  start();
+}
+function refreshToken() {
+  return new Promise(res => {
+    S.refreshResolve = res;
+    try { google.accounts.id.prompt(); } catch (e) { res(false); }
+    setTimeout(() => { if (S.refreshResolve) { S.refreshResolve = null; res(false); } }, 15000);
+  });
+}
+function initGoogle() {
+  if (!(window.google && google.accounts && google.accounts.id)) { setTimeout(initGoogle, 200); return; }
+  google.accounts.id.initialize({ client_id: CONFIG.GOOGLE_CLIENT_ID, callback: onCredential, auto_select: true, cancel_on_tap_outside: false });
+  google.accounts.id.renderButton($('#gbtn'), { theme: 'outline', size: 'large', text: 'signin_with', locale: 'vi' });
+  if (!S.token) google.accounts.id.prompt();
+}
+
+/* ===================== Gọi API ===================== */
+async function api(action, payload, write) {
+  if (S.token && jwtExp(S.token) < Date.now() + 60000) {
+    const ok = await refreshToken();
+    if (!ok) { logout('Phiên đăng nhập đã hết hạn, hãy đăng nhập lại.'); throw new Error('Phiên đăng nhập đã hết hạn.'); }
+  }
+  let res;
+  try {
+    // Gửi dạng text/plain để trình duyệt không gửi preflight (Apps Script không hỗ trợ OPTIONS)
+    res = await fetch(CONFIG.API_URL, { method: 'POST', body: JSON.stringify(Object.assign({ action, idToken: S.token }, payload || {})) });
+  } catch (e) { throw new Error('Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.'); }
+  let j;
+  try { j = await res.json(); } catch (e) { throw new Error('Máy chủ trả về dữ liệu không hợp lệ. Kiểm tra URL Apps Script và quyền truy cập "Bất kỳ ai".'); }
+  if (!j.ok) {
+    if (j.error.code === 'AUTH') logout(j.error.message);
+    const err = new Error(j.error.message); err.code = j.error.code; throw err;
+  }
+  return j.data;
+}
+
+async function start() {
+  try {
+    const d = await api('init');
+    S.me = d.user; S.config = d.config; S.products = d.products; S.customers = d.customers; S.perms = d.permissions;
+    $('#login').hidden = true; $('#app').hidden = false;
+    $('#hCompany').textContent = d.config.company || 'Kho và Bảo hành';
+    $('#hWho').textContent = d.user.name + ' (' + d.user.role + ')';
+    renderTabs(); go(S.tab);
+  } catch (e) {
+    if (e.code === 'FORBIDDEN' || e.code === 'CONFIG') showLogin(e.message);
+    else if (!$('#login').hidden) $('#loginMsg').textContent = e.message;
+    else showLogin(e.message);
+  }
+}
+async function reloadInit() {
+  try { const d = await api('init'); S.products = d.products; S.customers = d.customers; } catch (e) {}
+}
+
+/* ===================== Quét camera ===================== */
+let h5 = null, lastScan = { t: '', at: 0 };
+async function stopScan() {
+  $('#scanOverlay').hidden = true;
+  if (h5) { try { await h5.stop(); h5.clear(); } catch (e) {} h5 = null; }
+}
+async function startScan(opts) {
+  if (typeof Html5Qrcode === 'undefined') { toast('Không tải được thư viện quét. Hãy gõ SN hoặc dùng máy quét.', 'err'); return; }
+  $('#scanOverlay').hidden = false;
+  $('#scanHint').textContent = opts.hint || 'Đưa mã vạch 2D vào khung hình';
+  const F = Html5QrcodeSupportedFormats;
+  h5 = new Html5Qrcode('reader', {
+    verbose: false, useBarCodeDetectorIfSupported: true,
+    formatsToSupport: [F.QR_CODE, F.DATA_MATRIX, F.CODE_128, F.CODE_39, F.EAN_13, F.ITF, F.PDF_417].filter(Boolean)
+  });
+  try {
+    await h5.start({ facingMode: 'environment' },
+      { fps: 10, qrbox: (w, h) => { const s = Math.floor(Math.min(w, h) * 0.75); return { width: s, height: s }; }, experimentalFeatures: { useBarCodeDetectorIfSupported: true } },
+      async text => {
+        const now = Date.now();
+        if (text === lastScan.t && now - lastScan.at < 2500) return;
+        lastScan = { t: text, at: now };
+        if (navigator.vibrate) navigator.vibrate(60);
+        if (!opts.multi) await stopScan();
+        await opts.onText(text);
+      }, () => {});
+  } catch (e) {
+    await stopScan();
+    toast('Không mở được camera. Hãy cấp quyền camera cho trang này.', 'err');
+  }
+}
+$('#scanStop').onclick = stopScan;
+
+/* ===================== Xử lý SN: tách + xác nhận ===================== */
+const packSN = (res, raw) => ({ sn: res.sn, raw, method: res.method, confidence: res.confidence, action: res.action });
+
+function askPrinted(raw, res) {
+  return new Promise(resolve => {
+    const dlg = $('#dlg'); let done = false;
+    const finish = v => { if (done) return; done = true; dlg.close(); resolve(v); };
+    const cands = res.candidates.length > 1 ? '<p class="hint">Mã quét có nhiều chuỗi: ' + res.candidates.map(c => '<span class="chip mono">' + esc(c) + '</span>').join('') + '</p>' : '';
+    dlg.innerHTML = '<h3 style="margin-top:0">Xác nhận SN</h3>' +
+      '<p>Đọc được: <b class="mono">' + esc(res.sn) + '</b></p>' + cands +
+      '<label>Gõ SN in trên nhãn (cả chuỗi hoặc 4-6 ký tự cuối)</label><input id="dlgP" autocapitalize="characters" autocomplete="off">' +
+      '<p id="dlgM" class="err"></p><div class="row"><button class="btn ghost" id="dlgC">Hủy</button><button class="btn" id="dlgO">Xác nhận</button></div>';
+    const msg = t => $('#dlgM').textContent = t;
+    $('#dlgC').onclick = () => finish(null);
+    $('#dlgO').onclick = () => {
+      const p = $('#dlgP').value.trim();
+      if (!p) { msg('Hãy gõ SN in trên nhãn.'); return; }
+      const r2 = SnParser.parse(raw, { printed: p });
+      if (r2.action === 'accept') finish(r2); else msg((r2.check && r2.check.message) || 'Không khớp, hãy kiểm tra lại.');
+    };
+    $('#dlgP').onkeydown = e => { if (e.key === 'Enter') $('#dlgO').click(); };
+    dlg.oncancel = () => finish(null);
+    dlg.showModal(); $('#dlgP').focus();
+  });
+}
+
+/** Trả về {sn, raw, ...} hoặc null nếu người dùng hủy / không đọc được. */
+async function resolveSN(rawIn) {
+  const raw = String(rawIn || '').trim();
+  if (!raw) return null;
+  const res = SnParser.parse(raw);
+  if (res.action === 'reject') { toast('Không nhận ra SN trong: ' + short(raw), 'err'); return null; }
+  if (res.action === 'accept' && !S.alwaysVerify) return packSN(res, raw);
+  const r2 = await askPrinted(raw, res);
+  return r2 ? packSN(r2, raw) : null;
+}
+
+/* ===================== Điều hướng ===================== */
+const TABS = [
+  { id: 'tracuu', label: 'Tra cứu', perm: null }, { id: 'nhap', label: 'Nhập kho', perm: 'stockIn' },
+  { id: 'xuat', label: 'Xuất kho', perm: 'stockOut' }, { id: 'baotri', label: 'Bảo trì', perm: 'maintenance' },
+  { id: 'tonkho', label: 'Tồn kho', perm: null }, { id: 'tem', label: 'In tem QR', perm: null }
+];
+function renderTabs() {
+  $('#tabs').innerHTML = TABS.filter(t => !t.perm || can(t.perm)).map(t => '<button data-tab="' + t.id + '">' + t.label + '</button>').join('');
+}
+function go(tab) {
+  S.tab = tab;
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  ({ tracuu: viewTraCuu, nhap: viewNhap, xuat: viewXuat, baotri: viewBaoTri, tonkho: viewTonKho, tem: viewTem }[tab] || viewTraCuu)();
+  window.scrollTo(0, 0);
+}
+
+/* ===================== Ràng buộc form ↔ trạng thái ===================== */
+function setPath(path, v) { const p = path.split('.'); let o = S; for (let i = 0; i < p.length - 1; i++) o = o[p[i]]; o[p[p.length - 1]] = v; }
+function getPath(path) { return path.split('.').reduce((o, k) => o[k], S); }
+const bound = (path, extra) => 'data-bind="' + path + '" value="' + esc(getPath(path)) + '" ' + (extra || '');
+document.addEventListener('input', e => { const el = e.target; if (el.dataset && el.dataset.bind) setPath(el.dataset.bind, el.type === 'number' ? el.value : el.value); });
+
+/* ===================== Hiển thị thiết bị ===================== */
+function statusBadge(s) {
+  const c = { 'Còn bảo hành': 'b-ok', 'Sắp hết bảo hành': 'b-warn', 'Hết bảo hành': 'b-bad', 'Trong kho': 'b-kho' }[s] || 'b-na';
+  return '<span class="badge ' + c + '">' + esc(s) + '</span>';
+}
+function deviceCard(d) {
+  const tel = d.sdtKH ? ' · <a href="tel:' + esc(d.sdtKH) + '">' + esc(d.sdtKH) + '</a>' : '';
+  const hist = d.lichSu && d.lichSu.length ? '<h3>Lịch sử bảo trì</h3>' + d.lichSu.map(h =>
+    '<div class="item"><div class="t"><b>' + fmtDate(h.ngay) + '</b> ' + esc(h.noiDung) + (h.xuLy ? '<small>Xử lý: ' + esc(h.xuLy) + '</small>' : '') +
+    '<small>' + esc(h.kyThuat) + (h.trongBH ? ' · ' + esc(h.trongBH) : '') + '</small></div></div>').join('') : '';
+  return '<div class="card"><div class="row"><div><b>' + esc(d.tenSP) + '</b><div class="mono">' + esc(d.sn) + '</div></div><div class="fit">' + statusBadge(d.tinhTrang) + '</div></div>' +
+    '<div class="kv" style="margin-top:10px"><div>Khách hàng</div><div>' + (d.tenKH ? esc(d.tenKH) + tel : '—') + '</div>' +
+    '<div>Công trình</div><div>' + (esc(d.ghiChu) || '—') + '</div><div>Ngày nhập kho</div><div>' + (fmtDate(d.ngayNhap) || '—') + '</div>' +
+    '<div>Ngày xuất kho</div><div>' + (fmtDate(d.ngayXuat) || '—') + '</div><div>Ngày lắp đặt</div><div>' + (fmtDate(d.ngayLap) || '—') + '</div>' +
+    '<div>Bảo hành</div><div>' + (d.baoHanhThang == null ? '—' : d.baoHanhThang + ' tháng') + '</div>' +
+    '<div>Hết bảo hành</div><div>' + (fmtDate(d.hetBH) || '—') + (d.conLai != null ? (d.conLai >= 0 ? ' (còn ' + d.conLai + ' ngày)' : ' (quá ' + (-d.conLai) + ' ngày)') : '') + '</div></div>' +
+    hist + '<div class="row noprint" style="margin-top:12px">' + (can('maintenance') ? '<button class="btn sec" data-act="toBaoTri" data-sn="' + esc(d.sn) + '">Ghi bảo trì</button>' : '') +
+    '<button class="btn sec" data-act="toTem" data-sn="' + esc(d.sn) + '">In tem QR</button></div></div>';
+}
+
+/* ===================== Tab: Tra cứu ===================== */
+function viewTraCuu() {
+  $('#view').innerHTML = '<div class="card"><h2>Tra cứu thiết bị theo SN</h2>' +
+    '<div class="row"><input id="qIn" ' + bound('q.text') + ' placeholder="Quét hoặc gõ SN" autocapitalize="characters" autocomplete="off" data-enter="search">' +
+    '<button class="btn fit" data-act="scanQ">Quét</button></div>' +
+    '<button class="btn big" data-act="search">Tra cứu</button><p class="hint">Dùng được máy quét mã vạch USB/Bluetooth: bấm vào ô trên rồi quét.</p></div><div id="qRes"></div>';
+  $('#qIn').focus();
+}
+async function doSearch(raw) {
+  raw = String(raw || '').trim(); if (!raw) return;
+  $('#qRes').innerHTML = '<div class="card">Đang tìm…</div>';
+  const res = SnParser.parse(raw), sns = [];
+  [res.sn].concat(res.candidates, /^[A-Za-z0-9\-_]{4,40}$/.test(raw) ? [raw] : []).forEach(x => { if (x && sns.indexOf(x) < 0) sns.push(x); });
+  try {
+    const d = await api('lookup', { sns });
+    $('#qRes').innerHTML = d.devices.length ? d.devices.map(deviceCard).join('') :
+      '<div class="card"><b>Không tìm thấy SN này trong hệ thống.</b><p class="hint">Đã thử: ' + (sns.map(esc).join(', ') || esc(short(raw))) + '</p></div>';
+  } catch (e) { $('#qRes').innerHTML = '<div class="card err">' + esc(e.message) + '</div>'; }
+}
+
+/* ===================== Tab: Nhập kho ===================== */
+function spOptions(filter, sel) {
+  return '<option value="">— Chọn sản phẩm —</option>' + S.products.filter(filter || (() => true)).map(p =>
+    '<option value="' + esc(p.ma) + '"' + (p.ma === sel ? ' selected' : '') + '>' + esc(p.ma + ' · ' + p.ten) + '</option>').join('');
+}
+const prod = ma => S.products.find(p => p.ma === ma);
+function viewNhap() {
+  $('#view').innerHTML = '<div class="card"><h2>Nhập kho</h2>' +
+    '<div class="row"><div><label>Ngày nhập</label><input type="date" ' + bound('in.ngay') + '></div><div><label>Nhà cung cấp</label><input ' + bound('in.ncc') + '></div></div>' +
+    '<label>Sản phẩm</label><select data-bind="in.sp" data-change="inSp">' + spOptions(null, S.in.sp) + '</select><div id="inEntry"></div></div>' +
+    '<div class="card"><h2>Danh sách nhập (<span id="inCount">0</span>)</h2><div id="inItems"></div>' +
+    '<label>Ghi chú phiếu</label><input ' + bound('in.ghiChu') + '><button class="btn big" data-act="submitIn" id="btnIn">Lưu phiếu nhập kho</button></div>';
+  renderInEntry(); renderInItems();
+}
+function renderInEntry() {
+  const p = prod(S.in.sp), box = $('#inEntry'); if (!box) return;
+  if (!p) { box.innerHTML = ''; return; }
+  box.innerHTML = p.serial
+    ? '<label>SN (quét mã 2D hoặc gõ)</label><div class="row"><input id="inSN" ' + bound('in.sn') + ' autocapitalize="characters" autocomplete="off" data-enter="addInSN">' +
+      '<button class="btn fit" data-act="addInSN">Thêm</button></div><button class="btn sec big" data-act="scanIn" style="margin-top:8px">Quét liên tục bằng camera</button>'
+    : '<label>Số lượng (' + esc(p.donVi) + ')</label><div class="row"><input type="number" min="1" step="1" ' + bound('in.qty') + '><button class="btn fit" data-act="addInQty">Thêm dòng</button></div>';
+}
+function renderInItems() {
+  const box = $('#inItems'); if (!box) return;
+  $('#inCount').textContent = S.in.items.length;
+  box.innerHTML = S.in.items.length ? S.in.items.map((it, i) => '<div class="item"><div class="t"><b>' + esc(it.ten) + '</b><small class="mono">' +
+    (it.sn ? esc(it.sn) : 'SL: ' + it.soLuong) + '</small></div><button class="btn danger fit" data-act="delIn" data-i="' + i + '">Xóa</button></div>').join('') : '<p class="hint">Chưa có dòng nào.</p>';
+}
+async function addInSN(raw) {
+  const p = prod(S.in.sp); if (!p) { toast('Hãy chọn sản phẩm trước.', 'err'); return false; }
+  const r = await resolveSN(raw); if (!r) return false;
+  const k = r.sn.toUpperCase().replace(/[-\s]/g, '');
+  if (S.in.items.some(x => x.sn && x.sn.toUpperCase().replace(/[-\s]/g, '') === k)) { toast('SN ' + r.sn + ' đã có trong phiếu.', 'err'); return false; }
+  S.in.items.push({ maSP: p.ma, ten: p.ten, sn: r.sn, raw: r.raw, method: r.method, confidence: r.confidence, action: r.action });
+  renderInItems(); toast('Đã thêm ' + r.sn, 'ok'); return true;
+}
+
+/* ===================== Tab: Xuất kho ===================== */
+function khLabel(c) { return c.ma + ' · ' + c.ten + (c.sdt ? ' · ' + c.sdt : ''); }
+function viewXuat() {
+  $('#view').innerHTML = '<div class="card"><h2>Xuất kho / bàn giao</h2>' +
+    '<label>Khách hàng</label><div class="row"><input id="khIn" list="khList" data-bind="out.khText" value="' + esc(S.out.khText) + '" placeholder="Gõ tên, SĐT hoặc mã KH" data-change="khPick" autocomplete="off">' +
+    '<button class="btn sec fit" data-act="newKH">+ Mới</button></div><datalist id="khList">' + S.customers.map(c => '<option value="' + esc(khLabel(c)) + '"></option>').join('') + '</datalist><div id="khSel"></div>' +
+    '<div class="row"><div><label>Ngày xuất</label><input type="date" ' + bound('out.ngay') + '></div><div><label>Ngày lắp đặt</label><input type="date" ' + bound('out.ngayLap') + '></div></div>' +
+    '<label>Công trình / ghi chú lắp đặt</label><input ' + bound('out.congTrinh') + '>' +
+    '<label>Link ảnh / biên bản (không bắt buộc)</label><input ' + bound('out.link') + ' inputmode="url"></div>' +
+    '<div class="card"><h2>Thêm hàng xuất</h2><label>Thiết bị có SN</label><div class="row"><input id="outSN" ' + bound('out.sn') + ' placeholder="Quét hoặc gõ SN" autocapitalize="characters" autocomplete="off" data-enter="addOutSN">' +
+    '<button class="btn fit" data-act="addOutSN">Thêm</button></div><button class="btn sec big" data-act="scanOut" style="margin-top:8px">Quét liên tục bằng camera</button>' +
+    '<label>Hàng không có SN</label><select data-bind="out.sp">' + spOptions(p => !p.serial, S.out.sp) + '</select>' +
+    '<div class="row"><input type="number" min="1" step="1" ' + bound('out.qty') + '><button class="btn fit" data-act="addOutQty">Thêm dòng</button></div></div>' +
+    '<div class="card"><h2>Danh sách xuất (<span id="outCount">0</span>)</h2><div id="outItems"></div>' +
+    '<label>Ghi chú phiếu</label><input ' + bound('out.ghiChu') + '><button class="btn big" data-act="submitOut" id="btnOut2">Lưu phiếu xuất kho</button></div>';
+  renderKhSel(); renderOutItems();
+}
+function renderKhSel() {
+  const c = S.customers.find(x => x.ma === S.out.kh), box = $('#khSel'); if (!box) return;
+  box.innerHTML = c ? '<p class="hint">Đã chọn: <b>' + esc(c.ten) + '</b> — ' + esc(c.diaChi || 'chưa có địa chỉ') + '</p>' : '<p class="err">Chưa chọn khách hàng.</p>';
+}
+function renderOutItems() {
+  const box = $('#outItems'); if (!box) return;
+  $('#outCount').textContent = S.out.items.length;
+  box.innerHTML = S.out.items.length ? S.out.items.map((it, i) => '<div class="item"><div class="t"><b>' + esc(it.ten) + '</b><small class="mono">' +
+    (it.sn ? esc(it.sn) : 'SL: ' + it.soLuong) + '</small></div><button class="btn danger fit" data-act="delOut" data-i="' + i + '">Xóa</button></div>').join('') : '<p class="hint">Chưa có dòng nào.</p>';
+}
+async function addOutSN(rawIn) {
+  const raw = String(rawIn || '').trim(); if (!raw) return false;
+  const res = SnParser.parse(raw);
+  if (res.action === 'reject') { toast('Không nhận ra SN trong: ' + short(raw), 'err'); return false; }
+  // Hỏi máy chủ xem trong các ứng viên có SN nào đang nằm trong kho
+  const sns = [res.sn].concat(res.candidates).filter((x, i, a) => x && a.indexOf(x) === i);
+  let d;
+  try { d = (await api('lookup', { sns })).devices; } catch (e) { toast(e.message, 'err'); return false; }
+  let dev = null, info = null;
+  if (d.length === 1 && !S.alwaysVerify) info = d[0];
+  else if (d.length >= 1) {
+    const r = await askPrinted(raw, res); if (!r) return false;
+    info = d.find(x => x.sn.toUpperCase().replace(/[-\s]/g, '') === r.sn.toUpperCase().replace(/[-\s]/g, '')) || null;
+  }
+  if (!info) { toast('SN ' + (res.sn || short(raw)) + ' chưa nhập kho. Hãy nhập kho trước.', 'err'); return false; }
+  dev = info;
+  if (dev.ngayXuat) { toast('SN ' + dev.sn + ' đã xuất cho ' + (dev.tenKH || dev.maKH) + '.', 'err'); return false; }
+  const k = dev.sn.toUpperCase().replace(/[-\s]/g, '');
+  if (S.out.items.some(x => x.sn && x.sn.toUpperCase().replace(/[-\s]/g, '') === k)) { toast('SN ' + dev.sn + ' đã có trong phiếu.', 'err'); return false; }
+  S.out.items.push({ maSP: dev.maSP, ten: dev.tenSP, sn: dev.sn, raw, method: res.method, confidence: res.confidence, action: res.action });
+  renderOutItems(); toast('Đã thêm ' + dev.sn, 'ok'); return true;
+}
+function newCustomerDialog() {
+  const dlg = $('#dlg');
+  dlg.innerHTML = '<h3 style="margin-top:0">Thêm khách hàng</h3><label>Tên khách hàng *</label><input id="nkTen"><label>Số điện thoại</label><input id="nkSdt" inputmode="tel">' +
+    '<label>Địa chỉ công trình</label><input id="nkDc"><p id="nkMsg" class="err"></p><div class="row"><button class="btn ghost" id="nkC">Hủy</button><button class="btn" id="nkO">Lưu</button></div>';
+  $('#nkC').onclick = () => dlg.close();
+  $('#nkO').onclick = async () => {
+    const ten = $('#nkTen').value.trim(); if (!ten) { $('#nkMsg').textContent = 'Hãy nhập tên khách hàng.'; return; }
+    $('#nkO').disabled = true;
+    try {
+      const c = await api('addCustomer', { requestId: uid(), ten, sdt: $('#nkSdt').value, diaChi: $('#nkDc').value }, true);
+      S.customers.push(c); S.out.kh = c.ma; S.out.khText = khLabel(c); dlg.close(); toast('Đã thêm ' + c.ten, 'ok'); viewXuat();
+    } catch (e) { $('#nkMsg').textContent = e.message; $('#nkO').disabled = false; }
+  };
+  dlg.oncancel = null; dlg.showModal(); $('#nkTen').focus();
+}
+
+/* ===================== Tab: Bảo trì ===================== */
+function viewBaoTri() {
+  $('#view').innerHTML = '<div class="card"><h2>Ghi nhận bảo trì</h2><label>SN thiết bị</label>' +
+    '<div class="row"><input id="btSN" ' + bound('bt.sn') + ' placeholder="Quét hoặc gõ SN" autocapitalize="characters" autocomplete="off" data-enter="btFind"><button class="btn fit" data-act="scanBt">Quét</button></div>' +
+    '<button class="btn sec big" data-act="btFind">Tìm thiết bị</button><div id="btDev"></div></div>' +
+    '<div class="card"><div class="row"><div><label>Ngày</label><input type="date" ' + bound('bt.ngay') + '></div></div>' +
+    '<label>Nội dung / lỗi báo *</label><textarea ' + 'data-bind="bt.noiDung">' + esc(S.bt.noiDung) + '</textarea>' +
+    '<label>Cách xử lý</label><textarea data-bind="bt.xuLy">' + esc(S.bt.xuLy) + '</textarea>' +
+    '<label>Link ảnh (không bắt buộc)</label><input ' + bound('bt.link') + ' inputmode="url"><button class="btn big" data-act="submitBt" id="btnBt">Lưu bảo trì</button></div>';
+  if (S.bt.dev) renderBtDev();
+}
+function renderBtDev() { const d = S.bt.dev; $('#btDev').innerHTML = d ? deviceCard(d).replace(/<div class="row noprint"[\s\S]*?<\/div><\/div>$/, '</div>') : ''; }
+async function findBt(raw) {
+  raw = String(raw || '').trim(); if (!raw) return;
+  const res = SnParser.parse(raw), sns = [res.sn].concat(res.candidates, /^[A-Za-z0-9\-_]{4,40}$/.test(raw) ? [raw] : []).filter((x, i, a) => x && a.indexOf(x) === i);
+  try {
+    const d = (await api('lookup', { sns })).devices;
+    if (!d.length) { S.bt.dev = null; $('#btDev').innerHTML = '<p class="err">Không tìm thấy SN này.</p>'; return; }
+    S.bt.dev = d[0]; S.bt.sn = d[0].sn; $('#btSN').value = d[0].sn; renderBtDev();
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+/* ===================== Tab: Tồn kho ===================== */
+async function viewTonKho() {
+  $('#view').innerHTML = '<div class="card">Đang tải…</div>';
+  try {
+    const [db, st] = await Promise.all([api('dashboard'), api('stock')]), c = db.counts;
+    const stat = (n, l) => '<div class="stat"><b>' + n + '</b><span>' + l + '</span></div>';
+    $('#view').innerHTML = '<div class="card"><h2>Tổng quan</h2><div class="grid">' + stat(c.tongSN, 'Thiết bị có SN') + stat(c.trongKho, 'Đang trong kho') + stat(c.daXuat, 'Đã xuất / đã lắp') +
+      stat(c.conBH, 'Còn bảo hành') + stat(c.sapHet, 'Sắp hết bảo hành') + stat(c.hetBH, 'Đã hết bảo hành') + '</div></div>' +
+      (db.expiring.length ? '<div class="card"><h2>Sắp hết bảo hành (' + db.expiring.length + ')</h2>' + db.expiring.map(d => '<div class="item"><div class="t"><b>' + esc(d.tenSP) + '</b><small class="mono">' + esc(d.sn) + '</small><small>' +
+        esc(d.tenKH) + (d.sdtKH ? ' · <a href="tel:' + esc(d.sdtKH) + '">' + esc(d.sdtKH) + '</a>' : '') + '</small></div><div class="fit">' + fmtDate(d.hetBH) + '<small>còn ' + d.conLai + ' ngày</small></div></div>').join('') + '</div>' : '') +
+      '<div class="card"><h2>Tồn kho theo sản phẩm</h2><table><tr><th>Sản phẩm</th><th class="n">Tồn</th><th class="n">Tối thiểu</th></tr>' + st.map(p =>
+        '<tr><td>' + esc(p.ten) + '<div class="hint">' + esc(p.ma) + (p.canNhap ? ' · <span class="err">cần nhập thêm</span>' : '') + '</div></td><td class="n"><b' + (p.canNhap ? ' class="err"' : '') + '>' + p.ton + '</b> ' + esc(p.donVi) +
+        '</td><td class="n">' + p.tonToiThieu + '</td></tr>').join('') + '</table></div>' +
+      '<div class="card"><label><input type="checkbox" id="chkVerify" style="width:auto"' + (S.alwaysVerify ? ' checked' : '') + '> Luôn yêu cầu gõ SN in trên nhãn để xác nhận khi quét</label></div>';
+    $('#chkVerify').onchange = e => { S.alwaysVerify = e.target.checked; localStorage.setItem('alwaysVerify', S.alwaysVerify ? '1' : '0'); };
+  } catch (e) { $('#view').innerHTML = '<div class="card err">' + esc(e.message) + '</div>'; }
+}
+
+/* ===================== Tab: In tem QR ===================== */
+function viewTem() {
+  $('#view').innerHTML = '<div class="card noprint"><h2>In tem QR bảo hành</h2><p class="hint">Dán tem lên thiết bị. Khách quét sẽ xem được hạn bảo hành (không lộ thông tin cá nhân).</p>' +
+    '<label>Danh sách SN (mỗi dòng một SN)</label><textarea id="temTa" data-bind="tem.text" style="min-height:110px" class="mono">' + esc(S.tem.text) + '</textarea>' +
+    '<div class="row"><button class="btn sec" data-act="scanTem">Quét thêm SN</button><button class="btn" data-act="makeTem">Tạo tem</button></div>' +
+    '<label>Cỡ tem</label><select id="temSize"><option value="22">Nhỏ (QR 22mm)</option><option value="26" selected>Vừa (QR 26mm)</option><option value="34">Lớn (QR 34mm)</option></select></div>' +
+    '<div id="temMsg" class="err noprint"></div><div id="labels"></div><div class="noprint"><button class="btn big" data-act="printTem" id="btnPrint" hidden>In tem</button></div>';
+}
+async function makeTem() {
+  const lines = S.tem.text.split(/\r?\n/).map(s => s.trim()).filter(Boolean), sns = [];
+  lines.forEach(l => { const r = SnParser.parse(l); const v = r.sn || l; if (sns.indexOf(v) < 0) sns.push(v); });
+  if (!sns.length) { toast('Chưa có SN nào.', 'err'); return; }
+  if (typeof QRCode === 'undefined') { toast('Không tải được thư viện tạo QR.', 'err'); return; }
+  try {
+    const d = await api('labels', { sns });
+    $('#temMsg').textContent = d.missing.length ? 'Không tìm thấy: ' + d.missing.join(', ') : '';
+    const mm = $('#temSize').value; document.documentElement.style.setProperty('--qs', mm + 'mm'); document.documentElement.style.setProperty('--lw', (Number(mm) + 20) + 'mm');
+    $('#labels').innerHTML = '';
+    d.labels.forEach(l => {
+      const el = document.createElement('div'); el.className = 'label';
+      el.innerHTML = '<div class="qr"></div><b class="mono">' + esc(l.sn) + '</b>' + esc(short(l.tenSP, 30)) + '<br>Quét xem bảo hành';
+      $('#labels').appendChild(el);
+      new QRCode(el.querySelector('.qr'), { text: l.link, width: 220, height: 220, correctLevel: QRCode.CorrectLevel.M });
+    });
+    $('#btnPrint').hidden = !d.labels.length;
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+/* ===================== Sự kiện chung ===================== */
+async function withBusy(btn, fn) {
+  if (btn) btn.disabled = true;
+  try { return await fn(); } finally { if (btn) btn.disabled = false; }
+}
+const ACT = {
+  scanQ: () => startScan({ hint: 'Quét SN cần tra cứu', onText: t => { S.q.text = t; const i = $('#qIn'); if (i) i.value = t; return doSearch(t); } }),
+  search: () => doSearch(S.q.text),
+  toBaoTri: el => { S.bt = Object.assign(S.bt, { sn: el.dataset.sn, dev: null }); go('baotri'); findBt(el.dataset.sn); },
+  toTem: el => { S.tem.text = el.dataset.sn; go('tem'); },
+
+  addInSN: async () => { if (await addInSN(S.in.sn)) { S.in.sn = ''; const i = $('#inSN'); if (i) { i.value = ''; i.focus(); } } },
+  scanIn: () => { if (!prod(S.in.sp)) { toast('Hãy chọn sản phẩm trước.', 'err'); return; }
+    startScan({ multi: true, hint: 'Quét lần lượt từng thiết bị, bấm Xong khi đủ', onText: async t => { const res = SnParser.parse(t); if (res.action === 'accept' && !S.alwaysVerify) await addInSN(t); else { await stopScan(); await addInSN(t); } } }); },
+  addInQty: () => {
+    const p = prod(S.in.sp), q = Number(S.in.qty);
+    if (!p) return toast('Hãy chọn sản phẩm.', 'err');
+    if (!(q >= 1) || q % 1) return toast('Số lượng phải là số nguyên từ 1.', 'err');
+    S.in.items.push({ maSP: p.ma, ten: p.ten, soLuong: q }); renderInItems(); toast('Đã thêm dòng', 'ok');
+  },
+  delIn: el => { S.in.items.splice(Number(el.dataset.i), 1); renderInItems(); },
+  submitIn: el => withBusy(el, async () => {
+    if (!S.in.items.length) return toast('Chưa có dòng hàng nào.', 'err');
+    try {
+      const r = await api('stockIn', { requestId: S.in.id, ngay: S.in.ngay, ncc: S.in.ncc, ghiChu: S.in.ghiChu, items: S.in.items }, true);
+      toast('Đã lưu phiếu ' + r.phieu + ' (' + r.soDong + ' dòng)', 'ok');
+      S.in = { id: uid(), sp: '', sn: '', qty: 1, ngay: todayIso(), ncc: S.in.ncc, ghiChu: '', items: [] };
+      await reloadInit(); viewNhap();
+    } catch (e) { toast(e.message, 'err'); }
+  }),
+
+  newKH: newCustomerDialog,
+  addOutSN: async () => { if (await addOutSN(S.out.sn)) { S.out.sn = ''; const i = $('#outSN'); if (i) { i.value = ''; i.focus(); } } },
+  scanOut: () => startScan({ multi: true, hint: 'Quét lần lượt từng thiết bị, bấm Xong khi đủ', onText: async t => { await addOutSN(t); } }),
+  addOutQty: () => {
+    const p = prod(S.out.sp), q = Number(S.out.qty);
+    if (!p) return toast('Hãy chọn sản phẩm.', 'err');
+    if (!(q >= 1) || q % 1) return toast('Số lượng phải là số nguyên từ 1.', 'err');
+    if (q > p.ton) return toast('Chỉ còn tồn ' + p.ton + ' ' + p.donVi + '.', 'err');
+    S.out.items.push({ maSP: p.ma, ten: p.ten, soLuong: q }); renderOutItems(); toast('Đã thêm dòng', 'ok');
+  },
+  delOut: el => { S.out.items.splice(Number(el.dataset.i), 1); renderOutItems(); },
+  submitOut: el => withBusy(el, async () => {
+    if (!S.out.kh) return toast('Hãy chọn khách hàng.', 'err');
+    if (!S.out.items.length) return toast('Chưa có dòng hàng nào.', 'err');
+    try {
+      const o = S.out;
+      const r = await api('stockOut', { requestId: o.id, maKH: o.kh, ngay: o.ngay, ngayLap: o.ngayLap, congTrinh: o.congTrinh, link: o.link, ghiChu: o.ghiChu,
+        items: o.items.map(i => i.sn ? { sn: i.sn, maSP: i.maSP, raw: i.raw } : { maSP: i.maSP, soLuong: i.soLuong }) }, true);
+      toast('Đã lưu phiếu ' + r.phieu + ' cho ' + r.khachHang, 'ok');
+      const sns = r.thietBi.map(x => x.sn);
+      S.out = { id: uid(), kh: '', khText: '', ngay: todayIso(), ngayLap: todayIso(), congTrinh: '', link: '', ghiChu: '', sn: '', sp: '', qty: 1, items: [] };
+      await reloadInit(); viewXuat();
+      if (sns.length) { $('#view').insertAdjacentHTML('afterbegin', '<div class="card"><b>Đã xuất ' + esc(r.phieu) + '.</b> <button class="btn sec" data-act="toTemList" data-sns="' + esc(sns.join('\n')) + '">In tem QR cho ' + sns.length + ' thiết bị</button></div>'); }
+    } catch (e) { toast(e.message, 'err'); }
+  }),
+  toTemList: el => { S.tem.text = el.dataset.sns; go('tem'); },
+
+  scanBt: () => startScan({ hint: 'Quét SN thiết bị', onText: t => { S.bt.sn = t; const i = $('#btSN'); if (i) i.value = t; return findBt(t); } }),
+  btFind: () => findBt(S.bt.sn),
+  submitBt: el => withBusy(el, async () => {
+    if (!S.bt.dev) return toast('Hãy tìm thiết bị theo SN trước.', 'err');
+    if (!S.bt.noiDung.trim()) return toast('Hãy nhập nội dung / lỗi báo.', 'err');
+    try {
+      const b = S.bt;
+      await api('maintenance', { requestId: uid(), sn: b.dev.sn, ngay: b.ngay, noiDung: b.noiDung, xuLy: b.xuLy, link: b.link }, true);
+      toast('Đã lưu bảo trì cho ' + b.dev.sn, 'ok');
+      S.bt = { sn: '', dev: null, ngay: todayIso(), noiDung: '', xuLy: '', link: '' }; viewBaoTri();
+    } catch (e) { toast(e.message, 'err'); }
+  }),
+
+  scanTem: () => startScan({ multi: true, hint: 'Quét các thiết bị cần in tem', onText: t => {
+    const r = SnParser.parse(t); const v = r.sn || t.trim();
+    if (S.tem.text.split(/\r?\n/).indexOf(v) < 0) { S.tem.text = (S.tem.text ? S.tem.text + '\n' : '') + v; const ta = $('#temTa'); if (ta) ta.value = S.tem.text; toast('Đã thêm ' + v, 'ok'); }
+  } }),
+  makeTem, printTem: () => window.print()
+};
+const CHANGE = {
+  inSp: () => renderInEntry(),
+  khPick: el => {
+    const v = el.value.trim().toLowerCase();
+    const c = S.customers.find(x => khLabel(x).toLowerCase() === v) || S.customers.find(x => x.ma.toLowerCase() === v) || S.customers.find(x => x.sdt && x.sdt === v);
+    S.out.kh = c ? c.ma : ''; if (c) { el.value = khLabel(c); S.out.khText = el.value; } renderKhSel();
+  }
+};
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-tab]'); if (t) return go(t.dataset.tab);
+  const a = e.target.closest('[data-act]'); if (a && ACT[a.dataset.act]) ACT[a.dataset.act](a);
+});
+document.addEventListener('change', e => { const el = e.target; if (el.dataset && el.dataset.change && CHANGE[el.dataset.change]) CHANGE[el.dataset.change](el); });
+document.addEventListener('keydown', e => { const el = e.target; if (e.key === 'Enter' && el.dataset && el.dataset.enter && ACT[el.dataset.enter]) { e.preventDefault(); ACT[el.dataset.enter](el); } });
+$('#btnOut').onclick = () => logout('');
+
+/* ===================== Khởi động ===================== */
+(function boot() {
+  if (/XXXX/.test(CONFIG.API_URL) || /XXXX/.test(CONFIG.GOOGLE_CLIENT_ID)) {
+    showLogin('Chưa cấu hình: hãy điền API_URL và GOOGLE_CLIENT_ID ở đầu file index.html.'); return;
+  }
+  const tk = sessionStorage.getItem('tk');
+  if (tk && jwtExp(tk) > Date.now() + 60000) { S.token = tk; start(); } else showLogin('');
+  initGoogle();
+})();
+</script>
+</body>
+</html>
