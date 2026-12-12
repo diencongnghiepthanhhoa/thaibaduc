@@ -52,12 +52,20 @@ dialog{border:0;border-radius:14px;padding:16px;width:min(92vw,420px)}dialog::ba
 </style>
 </head>
 <body>
+<div id="fatal" hidden style="position:fixed;left:0;right:0;top:0;z-index:200;background:#c0392b;color:#fff;padding:10px 14px;font:14px/1.4 system-ui,Arial,sans-serif;word-break:break-word"></div>
+<script>
+window.addEventListener('error', function (e) {
+  var f = document.getElementById('fatal'); if (!f) return;
+  f.hidden = false;
+  f.textContent = 'Lỗi trang web: ' + (e.message || 'không rõ') + (e.filename ? ' [' + e.filename.split('/').pop() + ':' + e.lineno + ']' : '');
+});
+</script>
 
-<section id="login" hidden>
+<section id="login">
   <h1>Kho và Bảo hành</h1>
   <p>Đăng nhập bằng tài khoản Google đã được cấp quyền.</p>
   <div id="gbtn"></div>
-  <p id="loginMsg" class="err"></p>
+  <p id="loginMsg" class="err">Đang tải…</p>
 </section>
 
 <div id="app" hidden>
@@ -82,14 +90,10 @@ dialog{border:0;border-radius:14px;padding:16px;width:min(92vw,420px)}dialog::ba
 <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="sn-parser.js"></script>
+<script src="config.js"></script>
 <script>
 'use strict';
-/* ===================== CẤU HÌNH: SỬA 2 DÒNG NÀY ===================== */
-```js
-   API_URL: 'https://script.google.com/macros/s/.../exec',
-   GOOGLE_CLIENT_ID: '....apps.googleusercontent.com'
-   ```
-/* ==================================================================== */
+const CONFIG = window.APP_CONFIG || { API_URL: '', GOOGLE_CLIENT_ID: '' };   // đặt trong file config.js
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -582,8 +586,11 @@ $('#btnOut').onclick = () => logout('');
 
 /* ===================== Khởi động ===================== */
 (function boot() {
-  if (/XXXX/.test(CONFIG.API_URL) || /XXXX/.test(CONFIG.GOOGLE_CLIENT_ID)) {
-    showLogin('Chưa cấu hình: hãy điền API_URL và GOOGLE_CLIENT_ID ở đầu file index.html.'); return;
+  const c = CONFIG, bad = !c.API_URL || !c.GOOGLE_CLIENT_ID || /XXXX/.test(c.API_URL + c.GOOGLE_CLIENT_ID);
+  if (typeof SnParser === 'undefined') { showLogin('Thiếu file sn-parser.js: file này phải nằm cùng thư mục với index.html trên GitHub.'); return; }
+  if (bad) { showLogin('Chưa cấu hình: hãy điền API_URL và GOOGLE_CLIENT_ID trong file config.js.'); return; }
+  if (c.API_URL.indexOf('https://script.google.com/macros/s/') !== 0 || !/\/exec$/.test(c.API_URL)) {
+    showLogin('API_URL không đúng dạng. Phải bắt đầu bằng https://script.google.com/macros/s/ và kết thúc bằng /exec'); return;
   }
   const tk = sessionStorage.getItem('tk');
   if (tk && jwtExp(tk) > Date.now() + 60000) { S.token = tk; start(); } else showLogin('');
