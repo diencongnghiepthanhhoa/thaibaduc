@@ -5,12 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1f4e78">
 <title>Kho và Bảo hành</title>
+<link rel="icon" href="logo.png">
+<link rel="apple-touch-icon" href="logo.png">
 <style>
 :root{--bg:#f3f6fa;--card:#fff;--ink:#1f2d3d;--mut:#667085;--pri:#1f4e78;--pri2:#2e75b6;--ok:#2e9e4f;--warn:#d99100;--bad:#c0392b;--line:#e3e8ef}
 *{box-sizing:border-box}
 body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink);font-size:15px}
 [hidden]{display:none!important}
 header{background:var(--pri);color:#fff;padding:10px 14px;padding-top:max(10px,env(safe-area-inset-top));display:flex;gap:10px;align-items:center;position:sticky;top:0;z-index:20}
+.logo{background:#fff;border-radius:8px;padding:3px 6px;display:flex;align-items:center}.logo img{height:30px;width:auto;display:block}
 header b{flex:1;font-size:16px}header small{opacity:.85}
 header button{background:#ffffff26;color:#fff;border:0;border-radius:8px;padding:6px 10px}
 nav{display:flex;gap:6px;overflow-x:auto;padding:8px 10px;background:#fff;border-bottom:1px solid var(--line);position:sticky;top:48px;z-index:15}
@@ -44,11 +47,10 @@ dialog{border:0;border-radius:14px;padding:16px;width:min(92vw,420px)}dialog::ba
 #login{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px;text-align:center}
 #login h1{color:var(--pri);margin:0;font-size:22px}
 .chip{display:inline-block;background:#eef2f7;border-radius:999px;padding:4px 10px;margin:2px;font-size:13px}
-#labels{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--lw,150px),1fr));gap:8px}
-.label{border:1px dashed #9aa7b8;border-radius:6px;padding:6px;text-align:center;background:#fff;break-inside:avoid;font-size:11px;line-height:1.25}
-.label .qr{display:flex;justify-content:center}.label .qr canvas,.label .qr img{width:var(--qs,26mm)!important;height:var(--qs,26mm)!important}
-.label b{display:block;font-size:12px;word-break:break-all}
-@media print{header,nav,#toast,#scanOverlay,.noprint,#login{display:none!important}body{background:#fff}main{padding:0;max-width:none}.card{box-shadow:none;padding:0;margin:0}.label{border:1px dashed #999}}
+#labels{display:flex;flex-wrap:wrap;gap:3mm;align-items:flex-start}
+.label{box-sizing:content-box;border:.25mm dashed #666;background:#fff;color:#000;text-align:center;line-height:1.2;break-inside:avoid;font-family:Arial,Helvetica,sans-serif}
+.label svg{display:block;width:100%;height:auto}.label .sn{font-weight:700;white-space:nowrap}.label .tx{white-space:nowrap}
+@media print{header,nav,#toast,#scanOverlay,.noprint,#login{display:none!important}body{background:#fff}main{padding:0;max-width:none}.card{box-shadow:none;padding:0;margin:0}.label{border:.25mm dashed #000}#labels{gap:2mm}}
 </style>
 </head>
 <body>
@@ -62,6 +64,7 @@ window.addEventListener('error', function (e) {
 </script>
 
 <section id="login">
+  <img src="logo.png" alt="" hidden onload="this.hidden=false" style="max-height:90px;max-width:70%">
   <h1>Kho và Bảo hành</h1>
   <p>Đăng nhập bằng tài khoản Google đã được cấp quyền.</p>
   <div id="gbtn"></div>
@@ -70,6 +73,7 @@ window.addEventListener('error', function (e) {
 
 <div id="app" hidden>
   <header>
+    <span class="logo" hidden><img src="logo.png" alt="" onload="this.parentNode.hidden=false"></span>
     <b id="hCompany">Kho và Bảo hành</b>
     <small id="hWho"></small>
     <button id="btnOut">Thoát</button>
@@ -88,7 +92,7 @@ window.addEventListener('error', function (e) {
 
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script src="sn-parser.js"></script>
 <script src="config.js"></script>
 <script>
@@ -108,6 +112,7 @@ const S = {
   q: { text: '' },
   in: { id: uid(), sp: '', sn: '', qty: 1, ngay: todayIso(), ncc: '', ghiChu: '', items: [] },
   out: { id: uid(), kh: '', khText: '', ngay: todayIso(), ngayLap: todayIso(), congTrinh: '', link: '', ghiChu: '', sn: '', sp: '', qty: 1, items: [] },
+  kh: { find: '' }, ctvs: [], ctvList: [],
   bt: { sn: '', dev: null, ngay: todayIso(), noiDung: '', xuLy: '', link: '' },
   tem: { text: '' }
 };
@@ -174,7 +179,7 @@ async function api(action, payload, write) {
 async function start() {
   try {
     const d = await api('init');
-    S.me = d.user; S.config = d.config; S.products = d.products; S.customers = d.customers; S.perms = d.permissions;
+    S.me = d.user; S.config = d.config; S.products = d.products; S.customers = d.customers; S.ctvs = d.ctvs || []; S.perms = d.permissions;
     $('#login').hidden = true; $('#app').hidden = false;
     $('#hCompany').textContent = d.config.company || 'Kho và Bảo hành';
     $('#hWho').textContent = d.user.name + ' (' + d.user.role + ')';
@@ -186,7 +191,7 @@ async function start() {
   }
 }
 async function reloadInit() {
-  try { const d = await api('init'); S.products = d.products; S.customers = d.customers; } catch (e) {}
+  try { const d = await api('init'); S.products = d.products; S.customers = d.customers; S.ctvs = d.ctvs || []; } catch (e) {}
 }
 
 /* ===================== Quét camera ===================== */
@@ -262,7 +267,7 @@ async function resolveSN(rawIn) {
 /* ===================== Điều hướng ===================== */
 const TABS = [
   { id: 'tracuu', label: 'Tra cứu', perm: null }, { id: 'nhap', label: 'Nhập kho', perm: 'stockIn' },
-  { id: 'xuat', label: 'Xuất kho', perm: 'stockOut' }, { id: 'baotri', label: 'Bảo trì', perm: 'maintenance' },
+  { id: 'xuat', label: 'Xuất kho', perm: 'stockOut' }, { id: 'khach', label: 'Khách hàng', perm: 'addCustomer' }, { id: 'ctv', label: 'Cộng tác viên', perm: 'ctv' }, { id: 'baotri', label: 'Bảo trì', perm: 'maintenance' },
   { id: 'tonkho', label: 'Tồn kho', perm: null }, { id: 'tem', label: 'In tem QR', perm: null }
 ];
 function renderTabs() {
@@ -271,7 +276,7 @@ function renderTabs() {
 function go(tab) {
   S.tab = tab;
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
-  ({ tracuu: viewTraCuu, nhap: viewNhap, xuat: viewXuat, baotri: viewBaoTri, tonkho: viewTonKho, tem: viewTem }[tab] || viewTraCuu)();
+  ({ tracuu: viewTraCuu, nhap: viewNhap, xuat: viewXuat, khach: viewKhach, ctv: viewCtv, baotri: viewBaoTri, tonkho: viewTonKho, tem: viewTem }[tab] || viewTraCuu)();
   window.scrollTo(0, 0);
 }
 
@@ -407,20 +412,76 @@ async function addOutSN(rawIn) {
   S.out.items.push({ maSP: dev.maSP, ten: dev.tenSP, sn: dev.sn, raw, method: res.method, confidence: res.confidence, action: res.action });
   renderOutItems(); toast('Đã thêm ' + dev.sn, 'ok'); return true;
 }
-function newCustomerDialog() {
+function newCustomerDialog(onDone) {
   const dlg = $('#dlg');
   dlg.innerHTML = '<h3 style="margin-top:0">Thêm khách hàng</h3><label>Tên khách hàng *</label><input id="nkTen"><label>Số điện thoại</label><input id="nkSdt" inputmode="tel">' +
-    '<label>Địa chỉ công trình</label><input id="nkDc"><p id="nkMsg" class="err"></p><div class="row"><button class="btn ghost" id="nkC">Hủy</button><button class="btn" id="nkO">Lưu</button></div>';
+    '<label>Địa chỉ công trình</label><input id="nkDc">' + (S.ctvs.length ? '<label>Cộng tác viên giới thiệu (nếu có)</label><select id="nkCtv"><option value="">— Không có —</option>' + S.ctvs.map(c => '<option value="' + esc(c.ma) + '">' + esc(c.ma + ' · ' + c.ten) + '</option>').join('') + '</select>' : '') + '<p id="nkMsg" class="err"></p><div class="row"><button class="btn ghost" id="nkC">Hủy</button><button class="btn" id="nkO">Lưu</button></div>';
   $('#nkC').onclick = () => dlg.close();
   $('#nkO').onclick = async () => {
     const ten = $('#nkTen').value.trim(); if (!ten) { $('#nkMsg').textContent = 'Hãy nhập tên khách hàng.'; return; }
     $('#nkO').disabled = true;
     try {
-      const c = await api('addCustomer', { requestId: uid(), ten, sdt: $('#nkSdt').value, diaChi: $('#nkDc').value }, true);
-      S.customers.push(c); S.out.kh = c.ma; S.out.khText = khLabel(c); dlg.close(); toast('Đã thêm ' + c.ten, 'ok'); viewXuat();
+      const c = await api('addCustomer', { requestId: uid(), ten, sdt: $('#nkSdt').value, diaChi: $('#nkDc').value, maCTV: $('#nkCtv') ? $('#nkCtv').value : '' }, true);
+      S.customers.push(c); dlg.close(); toast('Đã thêm ' + c.ten, 'ok');
+      if (onDone) onDone(c); else { S.out.kh = c.ma; S.out.khText = khLabel(c); viewXuat(); }
     } catch (e) { $('#nkMsg').textContent = e.message; $('#nkO').disabled = false; }
   };
   dlg.oncancel = null; dlg.showModal(); $('#nkTen').focus();
+}
+
+/* ===================== Tab: Khách hàng ===================== */
+function viewKhach() {
+  $('#view').innerHTML = '<div class="card"><h2>Khách hàng</h2><div class="row"><input id="khFind" ' + bound('kh.find') + ' placeholder="Tìm theo tên, SĐT, mã, địa chỉ" autocomplete="off">' +
+    '<button class="btn fit" data-act="newKH2">+ Thêm khách hàng</button></div><p class="hint" id="khCount"></p><div id="khList2"></div></div>';
+  $('#khFind').addEventListener('input', renderKhList); renderKhList();
+}
+function renderKhList() {
+  const inp = $('#khFind'), q = (inp ? inp.value : S.kh.find).trim().toLowerCase();
+  const list = S.customers.filter(c => !q || (c.ma + ' ' + c.ten + ' ' + c.sdt + ' ' + c.diaChi).toLowerCase().includes(q));
+  $('#khCount').textContent = list.length + ' / ' + S.customers.length + ' khách hàng' + (list.length > 100 ? ' (hiện 100 đầu tiên)' : '');
+  $('#khList2').innerHTML = list.slice(0, 100).map(c => '<div class="item"><div class="t"><b>' + esc(c.ten) + '</b><small>' + esc(c.ma) +
+    (c.sdt ? ' · <a href="tel:' + esc(c.sdt) + '">' + esc(c.sdt) + '</a>' : '') + (c.diaChi ? ' · ' + esc(c.diaChi) : '') + (c.maCTV && S.ctvs.length ? ' · CTV: ' + esc((S.ctvs.find(x => x.ma === c.maCTV) || { ten: c.maCTV }).ten) : '') + '</small></div></div>').join('') || '<p class="hint">Không có khách hàng phù hợp.</p>';
+}
+
+/* ===================== Tab: Cộng tác viên (GIÁM ĐỐC, QUẢN LÝ) ===================== */
+async function viewCtv() {
+  $('#view').innerHTML = '<div class="card"><h2>Cộng tác viên</h2><div class="row"><input id="ctvFind" placeholder="Tìm theo tên, SĐT, nghề nghiệp, địa chỉ" autocomplete="off">' +
+    '<button class="btn fit" data-act="newCtv">+ Thêm mới</button></div><p class="hint" id="ctvCount">Đang tải…</p><div id="ctvList"></div></div>';
+  $('#ctvFind').addEventListener('input', renderCtvList);
+  try { S.ctvList = (await api('ctv')).ctvs; S.ctvs = S.ctvList.map(c => ({ ma: c.ma, ten: c.ten })); renderCtvList(); }
+  catch (e) { $('#ctvCount').textContent = e.message; }
+}
+function renderCtvList() {
+  const box = $('#ctvList'); if (!box) return;
+  const q = ($('#ctvFind').value || '').trim().toLowerCase();
+  const list = S.ctvList.filter(c => !q || (c.ma + ' ' + c.ten + ' ' + c.sdt + ' ' + c.ngheNghiep + ' ' + c.diaChi).toLowerCase().includes(q));
+  $('#ctvCount').textContent = list.length + ' / ' + S.ctvList.length + ' cộng tác viên';
+  box.innerHTML = list.map(c => '<div class="item"><div class="t"><b>' + esc(c.ten) + '</b><small>' + esc(c.ma) + (c.sdt ? ' · <a href="tel:' + esc(c.sdt) + '">' + esc(c.sdt) + '</a>' : '') +
+    (c.ngheNghiep ? ' · ' + esc(c.ngheNghiep) : '') + '</small><small>Tham gia: ' + (fmtDate(c.ngayThamGia) || '—') + (c.diaChi ? ' · ' + esc(c.diaChi) : '') + '</small></div>' +
+    '<div class="fit" style="text-align:right"><b>' + c.soKH + '</b> KH<small>HH: ' + (c.tyLeHH == null ? '—' : c.tyLeHH + '%') + '</small></div></div>').join('') || '<p class="hint">Chưa có cộng tác viên phù hợp.</p>';
+}
+function newCtvDialog() {
+  const dlg = $('#dlg'); let force = false;
+  dlg.innerHTML = '<h3 style="margin-top:0">Thêm cộng tác viên</h3><label>Họ và tên *</label><input id="ctTen"><label>Số điện thoại</label><input id="ctSdt" inputmode="tel">' +
+    '<label>Nghề nghiệp</label><input id="ctNghe"><div class="row"><div><label>Ngày tham gia</label><input type="date" id="ctNgay" value="' + todayIso() + '"></div>' +
+    '<div><label>Tỷ lệ HH (%)</label><input type="number" id="ctHH" min="0" max="100" step="0.1" inputmode="decimal"></div></div>' +
+    '<label>Địa chỉ</label><input id="ctDc"><label>Ghi chú</label><input id="ctGc"><p id="ctMsg" class="err"></p>' +
+    '<div class="row"><button class="btn ghost" id="ctC">Hủy</button><button class="btn" id="ctO">Lưu</button></div>';
+  $('#ctC').onclick = () => dlg.close();
+  $('#ctO').onclick = async () => {
+    const ten = $('#ctTen').value.trim(); if (!ten) { $('#ctMsg').textContent = 'Hãy nhập họ và tên.'; return; }
+    $('#ctO').disabled = true;
+    try {
+      const r = await api('addCtv', { requestId: uid(), ten, sdt: $('#ctSdt').value, ngheNghiep: $('#ctNghe').value, ngayThamGia: $('#ctNgay').value,
+        tyLeHH: $('#ctHH').value, diaChi: $('#ctDc').value, ghiChu: $('#ctGc').value, force }, true);
+      dlg.close(); toast('Đã thêm ' + r.ten + ' (' + r.ma + ')', 'ok'); viewCtv();
+    } catch (e) {
+      $('#ctMsg').textContent = e.message + (e.code === 'DUP_CTV' ? ' Bấm Lưu lần nữa nếu vẫn muốn thêm.' : '');
+      if (e.code === 'DUP_CTV') force = true;
+      $('#ctO').disabled = false;
+    }
+  };
+  dlg.oncancel = null; dlg.showModal(); $('#ctTen').focus();
 }
 
 /* ===================== Tab: Bảo trì ===================== */
@@ -468,25 +529,39 @@ function viewTem() {
   $('#view').innerHTML = '<div class="card noprint"><h2>In tem QR bảo hành</h2><p class="hint">Dán tem lên thiết bị. Khách quét sẽ xem được hạn bảo hành (không lộ thông tin cá nhân).</p>' +
     '<label>Danh sách SN (mỗi dòng một SN)</label><textarea id="temTa" data-bind="tem.text" style="min-height:110px" class="mono">' + esc(S.tem.text) + '</textarea>' +
     '<div class="row"><button class="btn sec" data-act="scanTem">Quét thêm SN</button><button class="btn" data-act="makeTem">Tạo tem</button></div>' +
-    '<label>Cỡ tem</label><select id="temSize"><option value="22">Nhỏ (QR 22mm)</option><option value="26" selected>Vừa (QR 26mm)</option><option value="34">Lớn (QR 34mm)</option></select></div>' +
+    '<label>Cỡ tem (chiều rộng mã QR)</label><select id="temSize"><option value="24">Nhỏ (24 mm)</option><option value="30" selected>Vừa (30 mm)</option><option value="36">Lớn (36 mm)</option></select><p class="hint">Mã QR càng lớn càng dễ quét. Nên chọn cỡ Vừa trở lên.</p></div>' +
     '<div id="temMsg" class="err noprint"></div><div id="labels"></div><div class="noprint"><button class="btn big" data-act="printTem" id="btnPrint" hidden>In tem</button></div>';
+}
+const TEM_TEXT = 'Quét để tra cứu bảo hành', QR_MARGIN = 3, TEM_PAD = 0.5;
+/** Vẽ mã QR dạng vector (SVG): nét sắc ở mọi kích cỡ, không bị mờ khi phóng/thu như ảnh. */
+function qrSvg(text) {
+  const q = qrcode(0, 'M'); q.addData(text); q.make();
+  const n = q.getModuleCount(), size = n + 2 * QR_MARGIN; let d = '';
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) d += 'M' + (c + QR_MARGIN) + ' ' + (r + QR_MARGIN) + 'h1v1h-1z';
+  return { size, svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + size + ' ' + size + '" shape-rendering="crispEdges"><rect width="' + size + '" height="' + size + '" fill="#fff"/><path d="' + d + '" fill="#000"/></svg>' };
+}
+/** Dựng một tem: rộng đúng bằng mã QR, chữ co vừa chiều rộng mã, khoảng cách đều 4 phía. */
+function labelEl(sn, link, W) {
+  const q = qrSvg(link), mod = W / q.size;                              // mod = mm mỗi ô vuông
+  const fs1 = Math.min(W * 0.13, W / (sn.length * 0.64)), fs2 = Math.min(W * 0.09, W / (TEM_TEXT.length * 0.5));
+  const el = document.createElement('div'); el.className = 'label';
+  // trái/phải/trên cách mã đen = viền trắng của mã (3 ô) + TEM_PAD; dưới cũng thêm ~3 ô (trừ phần hở của dòng chữ) để 4 phía đều nhau
+  el.style.cssText = 'width:' + W + 'mm;padding:' + TEM_PAD + 'mm ' + TEM_PAD + 'mm ' + Math.max(TEM_PAD, TEM_PAD + QR_MARGIN * mod - fs2 * 0.25).toFixed(2) + 'mm';
+  el.innerHTML = q.svg + '<div class="sn" style="font-size:' + fs1.toFixed(2) + 'mm">' + esc(sn) + '</div><div class="tx" style="font-size:' + fs2.toFixed(2) + 'mm">' + TEM_TEXT + '</div>';
+  return el;
 }
 async function makeTem() {
   const lines = S.tem.text.split(/\r?\n/).map(s => s.trim()).filter(Boolean), sns = [];
   lines.forEach(l => { const r = SnParser.parse(l); const v = r.sn || l; if (sns.indexOf(v) < 0) sns.push(v); });
   if (!sns.length) { toast('Chưa có SN nào.', 'err'); return; }
-  if (typeof QRCode === 'undefined') { toast('Không tải được thư viện tạo QR.', 'err'); return; }
+  if (typeof qrcode === 'undefined') { toast('Không tải được thư viện tạo QR.', 'err'); return; }
   try {
-    const d = await api('labels', { sns });
+    const base = location.href.replace(/[?#].*$/, '').replace(/[^/]*$/, '');
+    const d = await api('labels', { sns, base });
     $('#temMsg').textContent = d.missing.length ? 'Không tìm thấy: ' + d.missing.join(', ') : '';
-    const mm = $('#temSize').value; document.documentElement.style.setProperty('--qs', mm + 'mm'); document.documentElement.style.setProperty('--lw', (Number(mm) + 20) + 'mm');
+    const W = Number($('#temSize').value);
     $('#labels').innerHTML = '';
-    d.labels.forEach(l => {
-      const el = document.createElement('div'); el.className = 'label';
-      el.innerHTML = '<div class="qr"></div><b class="mono">' + esc(l.sn) + '</b>' + esc(short(l.tenSP, 30)) + '<br>Quét xem bảo hành';
-      $('#labels').appendChild(el);
-      new QRCode(el.querySelector('.qr'), { text: l.link, width: 220, height: 220, correctLevel: QRCode.CorrectLevel.M });
-    });
+    d.labels.forEach(l => $('#labels').appendChild(labelEl(l.sn, l.link, W)));
     $('#btnPrint').hidden = !d.labels.length;
   } catch (e) { toast(e.message, 'err'); }
 }
@@ -522,7 +597,9 @@ const ACT = {
     } catch (e) { toast(e.message, 'err'); }
   }),
 
-  newKH: newCustomerDialog,
+  newKH: () => newCustomerDialog(),
+  newCtv: () => newCtvDialog(),
+  newKH2: () => newCustomerDialog(() => viewKhach()),
   addOutSN: async () => { if (await addOutSN(S.out.sn)) { S.out.sn = ''; const i = $('#outSN'); if (i) { i.value = ''; i.focus(); } } },
   scanOut: () => startScan({ multi: true, hint: 'Quét lần lượt từng thiết bị, bấm Xong khi đủ', onText: async t => { await addOutSN(t); } }),
   addOutQty: () => {

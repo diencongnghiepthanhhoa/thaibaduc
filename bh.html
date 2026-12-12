@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Tra cứu bảo hành</title>
+<link rel="icon" href="logo.png">
+<link rel="apple-touch-icon" href="logo.png">
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,Helvetica,sans-serif;background:#f3f6fa;color:#1f2d3d;padding:16px}
+#wrap{max-width:460px;margin:0 auto}
+.top{text-align:center;margin:6px 0 14px}
+.top img{max-height:70px;max-width:70%;margin-bottom:6px}
+h1{font-size:18px;color:#1f4e78;margin:0}
+.card{background:#fff;border-radius:12px;padding:14px;margin-bottom:12px;box-shadow:0 1px 4px #0002}
+.st{font-size:22px;font-weight:bold;text-align:center}
+.ok{border-left:6px solid #2e9e4f}.warn{border-left:6px solid #e0a100}.bad{border-left:6px solid #c0392b}
+table{width:100%;border-collapse:collapse}td{padding:9px 4px;border-bottom:1px solid #eee;font-size:14px;vertical-align:top}
+td:first-child{color:#667;width:40%}tr:last-child td{border:0}
+.c{text-align:center}.sn{word-break:break-all}
+button{border:0;background:#2e75b6;color:#fff;border-radius:8px;padding:10px 16px;font-size:15px;margin-top:10px}
+a{color:#1f4e78}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div class="top">
+    <img id="logo" src="logo.png" alt="" hidden onload="this.hidden=false">
+    <h1 id="co">Tra cứu bảo hành</h1>
+  </div>
+  <div id="out" class="card c">Đang tải thông tin…</div>
+  <p id="hot" class="c"></p>
+</div>
+<noscript><p class="c">Trang này cần bật JavaScript để hiển thị thông tin bảo hành.</p></noscript>
+<script src="config.js"></script>
+<script>
+(function () {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const fmt = iso => iso ? iso.split('-').reverse().join('/') : '';
+  const q = new URLSearchParams(location.search), s = q.get('s') || '', t = q.get('t') || '';
+  const cfg = window.APP_CONFIG || {};
+
+  function hotline(d) {
+    if (d && d.company) $('co').textContent = d.company;
+    $('hot').innerHTML = d && d.hotline ? 'Hotline hỗ trợ: <b>' + esc(d.hotline) + '</b>' : '';
+  }
+  function fail(msg, d, retry) {
+    $('out').className = 'card bad c';
+    $('out').innerHTML = '<b>' + esc(msg) + '</b>' + (retry ? '<br><button id="again">Thử lại</button>' : '');
+    hotline(d);
+    if (retry) $('again').onclick = load;
+  }
+  function show(d) {
+    const cls = d.tinhTrang === 'Còn bảo hành' ? 'ok' : d.tinhTrang === 'Sắp hết bảo hành' ? 'warn' : 'bad';
+    const row = (a, b) => '<tr><td>' + a + '</td><td><b>' + esc(b) + '</b></td></tr>';
+    $('out').className = 'card ' + cls;
+    $('out').innerHTML = '<div class="st">' + esc(d.tinhTrang) + '</div>' +
+      '<table style="margin-top:10px">' + row('Sản phẩm', d.tenSP) + '<tr><td>Số SN</td><td class="sn"><b>' + esc(d.sn) + '</b></td></tr>' +
+      row('Ngày lắp đặt', fmt(d.ngayLap)) + row('Hạn bảo hành', fmt(d.hetBH)) +
+      (d.conLai != null ? row('Còn lại', d.conLai >= 0 ? d.conLai + ' ngày' : 'Đã hết hạn ' + (-d.conLai) + ' ngày') : '') +
+      row('Số lần bảo trì', String(d.soLanBaoTri)) + (d.lanGanNhat ? row('Lần gần nhất', fmt(d.lanGanNhat)) : '') + '</table>';
+    hotline(d);
+  }
+  async function load() {
+    if (!cfg.API_URL || /XXXX/.test(cfg.API_URL)) { fail('Trang chưa được cấu hình (thiếu config.js).'); return; }
+    if (!s || !t) { fail('Liên kết không hợp lệ. Vui lòng quét lại mã QR trên thiết bị.'); return; }
+    $('out').className = 'card c'; $('out').textContent = 'Đang tải thông tin…';
+    try {
+      const res = await fetch(cfg.API_URL + '?action=public&s=' + encodeURIComponent(s) + '&t=' + encodeURIComponent(t));
+      const j = await res.json();
+      if (j.ok) show(j.data); else fail(j.error.message, j.data, false);
+    } catch (e) { fail('Không tải được thông tin. Kiểm tra kết nối mạng rồi thử lại.', null, true); }
+  }
+  load();
+})();
+</script>
+</body>
+</html>
