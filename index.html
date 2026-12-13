@@ -5,8 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1f4e78">
 <title>Kho và Bảo hành</title>
-<link rel="icon" href="logo.png">
-<link rel="apple-touch-icon" href="logo.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Kho Bảo hành">
 <style>
 :root{--bg:#f3f6fa;--card:#fff;--ink:#1f2d3d;--mut:#667085;--pri:#1f4e78;--pri2:#2e75b6;--ok:#2e9e4f;--warn:#d99100;--bad:#c0392b;--line:#e3e8ef}
 *{box-sizing:border-box}
@@ -46,6 +50,13 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;p
 dialog{border:0;border-radius:14px;padding:16px;width:min(92vw,420px)}dialog::backdrop{background:#0008}
 #login{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px;text-align:center}
 #login h1{color:var(--pri);margin:0;font-size:22px}
+.pick{position:relative}.pick input{padding-right:36px}
+.pick .x{position:absolute;right:2px;top:2px;border:0;background:transparent;font-size:22px;line-height:1;color:#8a94a6;padding:7px 10px;cursor:pointer}
+.pickList{position:absolute;left:0;right:0;top:100%;z-index:30;background:#fff;border:1px solid #cfd8e3;border-radius:10px;box-shadow:0 8px 22px #0003;max-height:52vh;overflow:auto;margin-top:4px}
+.pickList .opt{padding:10px 12px;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:center;cursor:pointer}.pickList .opt:last-child{border:0}
+.pickList .opt.act,.pickList .opt:hover{background:#eaf2fb}.pickList .opt .t{flex:1;min-width:0}.pickList .opt small{color:var(--mut);display:block}
+.pickList .opt .tn{flex:0 0 auto;text-align:right;font-size:12px;color:var(--mut)}.pickList .opt .tn b{display:block;font-size:15px;color:var(--ink)}
+.pickList .none,.pickList .more{padding:12px;color:var(--mut);font-size:13px}
 .chip{display:inline-block;background:#eef2f7;border-radius:999px;padding:4px 10px;margin:2px;font-size:13px}
 #labels{display:flex;flex-wrap:wrap;gap:3mm;align-items:flex-start}
 .label{box-sizing:content-box;border:.25mm dashed #666;background:#fff;color:#000;text-align:center;line-height:1.2;break-inside:avoid;font-family:Arial,Helvetica,sans-serif}
@@ -114,7 +125,7 @@ const S = {
   out: { id: uid(), kh: '', khText: '', ngay: todayIso(), ngayLap: todayIso(), congTrinh: '', link: '', ghiChu: '', sn: '', sp: '', qty: 1, items: [] },
   kh: { find: '' }, ctvs: [], ctvList: [],
   bt: { sn: '', dev: null, ngay: todayIso(), noiDung: '', xuLy: '', link: '' },
-  tem: { text: '' }
+  tem: { text: '', sp: '' }
 };
 const can = a => S.perms.indexOf(a) >= 0;
 
@@ -327,15 +338,92 @@ async function doSearch(raw) {
 }
 
 /* ===================== Tab: Nhập kho ===================== */
-function spOptions(filter, sel) {
-  return '<option value="">— Chọn sản phẩm —</option>' + S.products.filter(filter || (() => true)).map(p =>
-    '<option value="' + esc(p.ma) + '"' + (p.ma === sel ? ' selected' : '') + '>' + esc(p.ma + ' · ' + p.ten) + '</option>').join('');
-}
 const prod = ma => S.products.find(p => p.ma === ma);
+
+/* ===================== Ô tìm kiếm sản phẩm (dùng ở mọi nơi cần chọn sản phẩm) ===================== */
+const normTxt = s => String(s == null ? '' : s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
+/** Tìm không phân biệt hoa/thường và dấu tiếng Việt; gõ nhiều từ thì sản phẩm phải chứa đủ các từ (mã, tên, hãng, nhóm). */
+function matchScore(p, toks) {
+  const hay = normTxt([p.ma, p.ten, p.hang, p.nhom].join(' '));
+  if (!toks.every(t => hay.includes(t))) return -1;
+  const code = normTxt(p.ma), name = normTxt(p.ten);
+  let sc = 0;
+  if (code === toks.join(' ')) sc += 100;
+  if (code.startsWith(toks[0])) sc += 30;
+  if (name.startsWith(toks[0])) sc += 20;
+  if (toks.every(t => name.includes(t))) sc += 10;
+  return sc;
+}
+function searchProducts(q, filter) {
+  const toks = normTxt(q).split(/\s+/).filter(Boolean), base = S.products.filter(filter || (() => true));
+  if (!toks.length) return { items: base.slice(0, 40), total: base.length };
+  const hits = base.map(p => ({ p, sc: matchScore(p, toks) })).filter(x => x.sc >= 0).sort((a, b) => b.sc - a.sc);
+  return { items: hits.slice(0, 40).map(x => x.p), total: hits.length };
+}
+const PICKERS = {}, PK = { id: null, items: [], active: -1 };
+function pickerHtml(id, path, opts) {
+  opts = opts || {}; PICKERS[id] = { path, filter: opts.filter || null, change: opts.change || null };
+  const p = prod(getPath(path));
+  return '<div class="pick" data-pick="' + id + '"><input class="pickIn" type="text" inputmode="search" enterkeyhint="search" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="' +
+    esc(opts.placeholder || 'Gõ mã, tên hoặc hãng để tìm sản phẩm') + '" value="' + esc(p ? p.ma + ' · ' + p.ten : '') + '"><button type="button" class="x" data-pickclear="' + id + '" aria-label="Bỏ chọn"' + (p ? '' : ' hidden') + '>×</button><div class="pickList" hidden></div></div>';
+}
+function pickLabel(ma) { const p = prod(ma); return p ? p.ma + ' · ' + p.ten : ''; }
+function pickOpen(box, q) {
+  const id = box.dataset.pick, cfg = PICKERS[id], list = box.querySelector('.pickList');
+  const r = searchProducts(q, cfg.filter);
+  PK.id = id; PK.items = r.items; PK.active = r.items.length ? 0 : -1;
+  list.innerHTML = r.items.length ? r.items.map((p, i) => '<div class="opt' + (i === 0 ? ' act' : '') + '" data-i="' + i + '"><div class="t"><b>' + esc(p.ten) + '</b><small>' +
+      esc(p.ma) + (p.hang ? ' · ' + esc(p.hang) : '') + (p.nhom ? ' · ' + esc(p.nhom) : '') + (p.serial ? ' · có SN' : '') + '</small></div><div class="tn"><b>' + p.ton + '</b>' + esc(p.donVi || '') + '</div></div>').join('') +
+    (r.total > r.items.length ? '<div class="more">Còn ' + (r.total - r.items.length) + ' sản phẩm nữa, gõ thêm để thu hẹp.</div>' : '')
+    : '<div class="none">Không tìm thấy sản phẩm phù hợp.</div>';
+  list.hidden = false;
+}
+function pickClose(box) { const l = box.querySelector('.pickList'); l.hidden = true; if (PK.id === box.dataset.pick) PK.id = null; }
+function pickChoose(box, ma) {
+  const id = box.dataset.pick, cfg = PICKERS[id];
+  setPath(cfg.path, ma);
+  box.querySelector('.pickIn').value = pickLabel(ma);
+  box.querySelector('.x').hidden = !ma;
+  pickClose(box);
+  if (cfg.change && CHANGE[cfg.change]) CHANGE[cfg.change]();
+}
+function pickActive(box, delta) {
+  const opts = box.querySelectorAll('.opt'); if (!opts.length) return;
+  PK.active = (PK.active + delta + opts.length) % opts.length;
+  opts.forEach((o, i) => o.classList.toggle('act', i === PK.active));
+  opts[PK.active].scrollIntoView({ block: 'nearest' });
+}
+document.addEventListener('focusin', e => {
+  const inp = e.target.closest && e.target.closest('.pickIn'); if (!inp) return;
+  const box = inp.closest('.pick'); inp.select(); pickOpen(box, '');
+});
+document.addEventListener('input', e => {
+  const inp = e.target.closest && e.target.closest('.pickIn'); if (!inp) return;
+  pickOpen(inp.closest('.pick'), inp.value);
+});
+document.addEventListener('keydown', e => {
+  const inp = e.target.closest && e.target.closest('.pickIn'); if (!inp) return;
+  const box = inp.closest('.pick');
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (box.querySelector('.pickList').hidden) pickOpen(box, inp.value); else pickActive(box, e.key === 'ArrowDown' ? 1 : -1); }
+  else if (e.key === 'Enter') { e.preventDefault(); const it = PK.items[PK.active]; if (it) pickChoose(box, it.ma); }
+  else if (e.key === 'Escape') { pickClose(box); inp.blur(); }
+});
+document.addEventListener('mousedown', e => {   // mousedown (không phải click) để chọn được trước khi ô nhập mất tiêu điểm
+  const opt = e.target.closest && e.target.closest('.pickList .opt');
+  if (opt) { e.preventDefault(); const box = opt.closest('.pick'); const it = PK.items[Number(opt.dataset.i)]; if (it) pickChoose(box, it.ma); return; }
+  const clr = e.target.closest && e.target.closest('[data-pickclear]');
+  if (clr) { e.preventDefault(); const box = clr.closest('.pick'); pickChoose(box, ''); box.querySelector('.pickIn').focus(); }
+});
+document.addEventListener('focusout', e => {    // rời ô: đóng danh sách, trả ô về đúng sản phẩm đang chọn
+  const inp = e.target.closest && e.target.closest('.pickIn'); if (!inp) return;
+  const box = inp.closest('.pick'), cfg = PICKERS[box.dataset.pick];
+  setTimeout(() => { if (!document.contains(box)) return; pickClose(box); inp.value = pickLabel(getPath(cfg.path)); }, 120);
+});
+
 function viewNhap() {
   $('#view').innerHTML = '<div class="card"><h2>Nhập kho</h2>' +
     '<div class="row"><div><label>Ngày nhập</label><input type="date" ' + bound('in.ngay') + '></div><div><label>Nhà cung cấp</label><input ' + bound('in.ncc') + '></div></div>' +
-    '<label>Sản phẩm</label><select data-bind="in.sp" data-change="inSp">' + spOptions(null, S.in.sp) + '</select><div id="inEntry"></div></div>' +
+    '<label>Sản phẩm</label>' + pickerHtml('inSp', 'in.sp', { change: 'inSp' }) + '<div id="inEntry"></div></div>' +
     '<div class="card"><h2>Danh sách nhập (<span id="inCount">0</span>)</h2><div id="inItems"></div>' +
     '<label>Ghi chú phiếu</label><input ' + bound('in.ghiChu') + '><button class="btn big" data-act="submitIn" id="btnIn">Lưu phiếu nhập kho</button></div>';
   renderInEntry(); renderInItems();
@@ -374,7 +462,7 @@ function viewXuat() {
     '<label>Link ảnh / biên bản (không bắt buộc)</label><input ' + bound('out.link') + ' inputmode="url"></div>' +
     '<div class="card"><h2>Thêm hàng xuất</h2><label>Thiết bị có SN</label><div class="row"><input id="outSN" ' + bound('out.sn') + ' placeholder="Quét hoặc gõ SN" autocapitalize="characters" autocomplete="off" data-enter="addOutSN">' +
     '<button class="btn fit" data-act="addOutSN">Thêm</button></div><button class="btn sec big" data-act="scanOut" style="margin-top:8px">Quét liên tục bằng camera</button>' +
-    '<label>Hàng không có SN</label><select data-bind="out.sp">' + spOptions(p => !p.serial, S.out.sp) + '</select>' +
+    '<label>Hàng không có SN</label>' + pickerHtml('outSp', 'out.sp', { filter: p => !p.serial, placeholder: 'Tìm hàng không có SN (MCCB, cáp...)' }) +
     '<div class="row"><input type="number" min="1" step="1" ' + bound('out.qty') + '><button class="btn fit" data-act="addOutQty">Thêm dòng</button></div></div>' +
     '<div class="card"><h2>Danh sách xuất (<span id="outCount">0</span>)</h2><div id="outItems"></div>' +
     '<label>Ghi chú phiếu</label><input ' + bound('out.ghiChu') + '><button class="btn big" data-act="submitOut" id="btnOut2">Lưu phiếu xuất kho</button></div>';
@@ -516,17 +604,28 @@ async function viewTonKho() {
       stat(c.conBH, 'Còn bảo hành') + stat(c.sapHet, 'Sắp hết bảo hành') + stat(c.hetBH, 'Đã hết bảo hành') + '</div></div>' +
       (db.expiring.length ? '<div class="card"><h2>Sắp hết bảo hành (' + db.expiring.length + ')</h2>' + db.expiring.map(d => '<div class="item"><div class="t"><b>' + esc(d.tenSP) + '</b><small class="mono">' + esc(d.sn) + '</small><small>' +
         esc(d.tenKH) + (d.sdtKH ? ' · <a href="tel:' + esc(d.sdtKH) + '">' + esc(d.sdtKH) + '</a>' : '') + '</small></div><div class="fit">' + fmtDate(d.hetBH) + '<small>còn ' + d.conLai + ' ngày</small></div></div>').join('') + '</div>' : '') +
-      '<div class="card"><h2>Tồn kho theo sản phẩm</h2><table><tr><th>Sản phẩm</th><th class="n">Tồn</th><th class="n">Tối thiểu</th></tr>' + st.map(p =>
-        '<tr><td>' + esc(p.ten) + '<div class="hint">' + esc(p.ma) + (p.canNhap ? ' · <span class="err">cần nhập thêm</span>' : '') + '</div></td><td class="n"><b' + (p.canNhap ? ' class="err"' : '') + '>' + p.ton + '</b> ' + esc(p.donVi) +
-        '</td><td class="n">' + p.tonToiThieu + '</td></tr>').join('') + '</table></div>' +
+      '<div class="card"><h2>Tồn kho theo sản phẩm</h2><input id="stFind" type="search" inputmode="search" autocomplete="off" placeholder="Tìm sản phẩm: gõ mã, tên, hãng, nhóm"><p class="hint" id="stCount"></p>' +
+      '<table><tr><th>Sản phẩm</th><th class="n">Tồn</th><th class="n">Tối thiểu</th></tr><tbody id="stBody"></tbody></table></div>' +
       '<div class="card"><label><input type="checkbox" id="chkVerify" style="width:auto"' + (S.alwaysVerify ? ' checked' : '') + '> Luôn yêu cầu gõ SN in trên nhãn để xác nhận khi quét</label></div>';
+    S.stockRows = st; $('#stFind').addEventListener('input', renderStockRows); renderStockRows();
     $('#chkVerify').onchange = e => { S.alwaysVerify = e.target.checked; localStorage.setItem('alwaysVerify', S.alwaysVerify ? '1' : '0'); };
   } catch (e) { $('#view').innerHTML = '<div class="card err">' + esc(e.message) + '</div>'; }
+}
+
+function renderStockRows() {
+  const toks = normTxt($('#stFind').value).split(/\s+/).filter(Boolean);
+  const rows = S.stockRows.map(p => ({ p, sc: toks.length ? matchScore(p, toks) : 0 })).filter(x => x.sc >= 0);
+  if (toks.length) rows.sort((a, b) => b.sc - a.sc);
+  $('#stCount').textContent = toks.length ? rows.length + ' / ' + S.stockRows.length + ' sản phẩm phù hợp' : S.stockRows.length + ' sản phẩm';
+  $('#stBody').innerHTML = rows.map(({ p }) => '<tr><td>' + esc(p.ten) + '<div class="hint">' + esc(p.ma) + (p.nhom ? ' · ' + esc(p.nhom) : '') + (p.canNhap ? ' · <span class="err">cần nhập thêm</span>' : '') + '</div></td><td class="n"><b' + (p.canNhap ? ' class="err"' : '') + '>' + p.ton + '</b> ' + esc(p.donVi) +
+    '</td><td class="n">' + p.tonToiThieu + '</td></tr>').join('') || '<tr><td colspan="3" class="hint">Không tìm thấy sản phẩm phù hợp.</td></tr>';
 }
 
 /* ===================== Tab: In tem QR ===================== */
 function viewTem() {
   $('#view').innerHTML = '<div class="card noprint"><h2>In tem QR bảo hành</h2><p class="hint">Dán tem lên thiết bị. Khách quét sẽ xem được hạn bảo hành (không lộ thông tin cá nhân).</p>' +
+    '<label>Chọn nhanh theo sản phẩm</label>' + pickerHtml('temSp', 'tem.sp', { filter: p => p.serial, placeholder: 'Tìm sản phẩm có SN để lấy danh sách SN' }) +
+    '<div class="row" style="margin-top:8px"><select id="temMode"><option value="kho">SN đang trong kho</option><option value="xuat">SN đã xuất</option><option value="all">Tất cả SN</option></select><button class="btn sec fit" data-act="temAddProduct">Thêm SN vào danh sách</button></div>' +
     '<label>Danh sách SN (mỗi dòng một SN)</label><textarea id="temTa" data-bind="tem.text" style="min-height:110px" class="mono">' + esc(S.tem.text) + '</textarea>' +
     '<div class="row"><button class="btn sec" data-act="scanTem">Quét thêm SN</button><button class="btn" data-act="makeTem">Tạo tem</button></div>' +
     '<label>Cỡ tem (chiều rộng mã QR)</label><select id="temSize"><option value="24">Nhỏ (24 mm)</option><option value="30" selected>Vừa (30 mm)</option><option value="36">Lớn (36 mm)</option></select><p class="hint">Mã QR càng lớn càng dễ quét. Nên chọn cỡ Vừa trở lên.</p></div>' +
@@ -643,6 +742,16 @@ const ACT = {
     const r = SnParser.parse(t); const v = r.sn || t.trim();
     if (S.tem.text.split(/\r?\n/).indexOf(v) < 0) { S.tem.text = (S.tem.text ? S.tem.text + '\n' : '') + v; const ta = $('#temTa'); if (ta) ta.value = S.tem.text; toast('Đã thêm ' + v, 'ok'); }
   } }),
+  temAddProduct: () => withBusy(null, async () => {
+    if (!S.tem.sp) return toast('Hãy chọn sản phẩm trước.', 'err');
+    try {
+      const r = await api('snList', { maSP: S.tem.sp, mode: $('#temMode').value });
+      if (!r.items.length) return toast('Không có SN nào phù hợp.', 'err');
+      const have = S.tem.text.split(/\r?\n/).map(x => x.trim()).filter(Boolean), add = r.items.map(x => x.sn).filter(sn => have.indexOf(sn) < 0);
+      S.tem.text = have.concat(add).join('\n'); $('#temTa').value = S.tem.text;
+      toast('Đã thêm ' + add.length + ' SN của ' + r.tenSP + (r.tong > r.items.length ? ' (chỉ lấy ' + r.items.length + '/' + r.tong + ' SN mới nhất)' : ''), 'ok');
+    } catch (e) { toast(e.message, 'err'); }
+  }),
   makeTem, printTem: () => window.print()
 };
 const CHANGE = {
