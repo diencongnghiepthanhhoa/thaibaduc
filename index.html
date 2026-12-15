@@ -118,7 +118,7 @@ const fmtDate = iso => iso ? iso.split('-').reverse().join('/') : '';
 const short = (s, n = 40) => String(s).length > n ? String(s).slice(0, n) + '…' : String(s);
 
 const S = {
-  token: null, me: null, config: {}, products: [], customers: [], perms: [], tab: 'tracuu',
+  token: null, me: null, ov: null, ovAt: 0, config: {}, products: [], customers: [], perms: [], tab: 'tracuu',
   alwaysVerify: localStorage.getItem('alwaysVerify') === '1',
   q: { text: '' },
   in: { id: uid(), sp: '', sn: '', qty: 1, ngay: todayIso(), ncc: '', ghiChu: '', items: [] },
@@ -144,7 +144,7 @@ function showLogin(msg) {
   $('#app').hidden = true; $('#login').hidden = false; $('#loginMsg').textContent = msg || '';
 }
 function logout(msg) {
-  S.token = null; sessionStorage.removeItem('tk');
+  S.token = null; sessionStorage.removeItem('tk'); LS.clear();
   if (window.google && google.accounts) google.accounts.id.disableAutoSelect();
   showLogin(msg);
 }
@@ -187,22 +187,43 @@ async function api(action, payload, write) {
   return j.data;
 }
 
+/* ---- Bộ nhớ trên máy: hiện dữ liệu đã lưu ngay, rồi làm mới ở nền (không phải chờ máy chủ) ---- */
+const LS = {
+  get(k) { try { const o = JSON.parse(localStorage.getItem('bh:' + k)); return o && o.v ? o : null; } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem('bh:' + k, JSON.stringify({ at: Date.now(), v })); } catch (e) {} },
+  clear() { try { Object.keys(localStorage).filter(k => k.indexOf('bh:') === 0).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
+};
+function tokenEmail(tok) {
+  try { return JSON.parse(atob(tok.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).email.toLowerCase(); } catch (e) { return ''; }
+}
+const hhmm = t => { const d = new Date(t); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + ':' + String(d.getSeconds()).padStart(2, '0'); };
+
+function applyInit(d, at) {
+  S.me = d.user; S.config = d.config; S.products = d.products; S.customers = d.customers; S.ctvs = d.ctvs || []; S.perms = d.permissions;
+  if (d.overview) { S.ov = d.overview; S.ovAt = at || Date.now(); syncTon(); }
+  $('#hCompany').textContent = d.config.company || 'Kho và Bảo hành';
+  $('#hWho').textContent = d.user.name + ' (' + d.user.role + ')';
+}
+function showApp() { $('#login').hidden = true; $('#app').hidden = false; renderTabs(); go(S.tab); }
+
 async function start() {
+  const email = tokenEmail(S.token), cached = email ? LS.get('init:' + email) : null;
+  const useCache = !!cached && Date.now() - cached.at < 7 * 86400000;
+  if (useCache) { applyInit(cached.v, cached.at); showApp(); }      // hiện ứng dụng ngay từ dữ liệu đã lưu
   try {
     const d = await api('init');
-    S.me = d.user; S.config = d.config; S.products = d.products; S.customers = d.customers; S.ctvs = d.ctvs || []; S.perms = d.permissions;
-    $('#login').hidden = true; $('#app').hidden = false;
-    $('#hCompany').textContent = d.config.company || 'Kho và Bảo hành';
-    $('#hWho').textContent = d.user.name + ' (' + d.user.role + ')';
-    renderTabs(); go(S.tab);
+    applyInit(d); LS.set('init:' + d.user.email, d);
+    if (useCache) { renderTabs(); document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === S.tab)); if (S.tab === 'tonkho') viewTonKho(); }
+    else showApp();
   } catch (e) {
-    if (e.code === 'FORBIDDEN' || e.code === 'CONFIG') showLogin(e.message);
+    if (useCache && ['FORBIDDEN', 'CONFIG', 'AUTH'].indexOf(e.code) < 0) { toast('Không kết nối được máy chủ, đang dùng dữ liệu đã lưu.', 'err'); return; }
+    if (e.code === 'FORBIDDEN' || e.code === 'CONFIG') { LS.clear(); showLogin(e.message); }
     else if (!$('#login').hidden) $('#loginMsg').textContent = e.message;
     else showLogin(e.message);
   }
 }
 async function reloadInit() {
-  try { const d = await api('init'); S.products = d.products; S.customers = d.customers; S.ctvs = d.ctvs || []; } catch (e) {}
+  try { const d = await api('init'); applyInit(d); LS.set('init:' + d.user.email, d); } catch (e) {}
 }
 
 /* ===================== Quét camera ===================== */
@@ -595,21 +616,44 @@ async function findBt(raw) {
 }
 
 /* ===================== Tab: Tồn kho ===================== */
-async function viewTonKho() {
-  $('#view').innerHTML = '<div class="card">Đang tải…</div>';
+let ovBusy = false;
+function viewTonKho() {
+  $('#view').innerHTML = '<p class="hint" id="ovStatus" style="margin:0 2px 8px"></p><div id="ovTop"></div><div id="ovExp"></div>' +
+    '<div class="card"><h2>Tồn kho theo sản phẩm</h2><input id="stFind" type="search" inputmode="search" autocomplete="off" placeholder="Tìm sản phẩm: gõ mã, tên, hãng, nhóm"><p class="hint" id="stCount"></p>' +
+    '<table><tr><th>Sản phẩm</th><th class="n">Tồn</th><th class="n">Tối thiểu</th></tr><tbody id="stBody"></tbody></table></div>' +
+    '<div class="card"><label><input type="checkbox" id="chkVerify" style="width:auto"' + (S.alwaysVerify ? ' checked' : '') + '> Luôn yêu cầu gõ SN in trên nhãn để xác nhận khi quét</label></div>';
+  $('#stFind').addEventListener('input', renderStockRows);
+  $('#chkVerify').onchange = e => { S.alwaysVerify = e.target.checked; localStorage.setItem('alwaysVerify', S.alwaysVerify ? '1' : '0'); };
+  S.stockRows = [];
+  if (S.ov) renderOverview(); else $('#ovTop').innerHTML = '<div class="card">Đang tải…</div>';
+  if (!S.ov || Date.now() - S.ovAt > 15000) refreshOverview();      // dữ liệu cũ hơn 15 giây thì làm mới ở nền
+}
+function syncTon() { if (S.ov) S.ov.stock.forEach(r => { const p = prod(r.ma); if (p) p.ton = r.ton; }); }   // giữ số tồn trong ô chọn sản phẩm luôn mới
+function renderOverview() {
+  if (S.tab !== 'tonkho' || !$('#ovTop')) return;
+  const ov = S.ov, db = ov.dashboard, c = db.counts;
+  const stat = (n, l) => '<div class="stat"><b>' + n + '</b><span>' + l + '</span></div>';
+  $('#ovTop').innerHTML = '<div class="card"><h2>Tổng quan</h2><div class="grid">' + stat(c.tongSN, 'Thiết bị có SN') + stat(c.trongKho, 'Đang trong kho') + stat(c.daXuat, 'Đã xuất / đã lắp') +
+    stat(c.conBH, 'Còn bảo hành') + stat(c.sapHet, 'Sắp hết bảo hành') + stat(c.hetBH, 'Đã hết bảo hành') + '</div></div>';
+  $('#ovExp').innerHTML = db.expiring.length ? '<div class="card"><h2>Sắp hết bảo hành (' + db.expiring.length + ')</h2>' + db.expiring.map(d => '<div class="item"><div class="t"><b>' + esc(d.tenSP) + '</b><small class="mono">' + esc(d.sn) + '</small><small>' +
+    esc(d.tenKH) + (d.sdtKH ? ' · <a href="tel:' + esc(d.sdtKH) + '">' + esc(d.sdtKH) + '</a>' : '') + '</small></div><div class="fit">' + fmtDate(d.hetBH) + '<small>còn ' + d.conLai + ' ngày</small></div></div>').join('') + '</div>' : '';
+  S.stockRows = ov.stock; renderStockRows();
+  $('#ovStatus').textContent = ovBusy ? 'Đang cập nhật…' : 'Cập nhật lúc ' + hhmm(S.ovAt);
+}
+async function refreshOverview() {
+  if (ovBusy) return; ovBusy = true;
+  if ($('#ovStatus')) $('#ovStatus').textContent = 'Đang cập nhật…';
   try {
-    const [db, st] = await Promise.all([api('dashboard'), api('stock')]), c = db.counts;
-    const stat = (n, l) => '<div class="stat"><b>' + n + '</b><span>' + l + '</span></div>';
-    $('#view').innerHTML = '<div class="card"><h2>Tổng quan</h2><div class="grid">' + stat(c.tongSN, 'Thiết bị có SN') + stat(c.trongKho, 'Đang trong kho') + stat(c.daXuat, 'Đã xuất / đã lắp') +
-      stat(c.conBH, 'Còn bảo hành') + stat(c.sapHet, 'Sắp hết bảo hành') + stat(c.hetBH, 'Đã hết bảo hành') + '</div></div>' +
-      (db.expiring.length ? '<div class="card"><h2>Sắp hết bảo hành (' + db.expiring.length + ')</h2>' + db.expiring.map(d => '<div class="item"><div class="t"><b>' + esc(d.tenSP) + '</b><small class="mono">' + esc(d.sn) + '</small><small>' +
-        esc(d.tenKH) + (d.sdtKH ? ' · <a href="tel:' + esc(d.sdtKH) + '">' + esc(d.sdtKH) + '</a>' : '') + '</small></div><div class="fit">' + fmtDate(d.hetBH) + '<small>còn ' + d.conLai + ' ngày</small></div></div>').join('') + '</div>' : '') +
-      '<div class="card"><h2>Tồn kho theo sản phẩm</h2><input id="stFind" type="search" inputmode="search" autocomplete="off" placeholder="Tìm sản phẩm: gõ mã, tên, hãng, nhóm"><p class="hint" id="stCount"></p>' +
-      '<table><tr><th>Sản phẩm</th><th class="n">Tồn</th><th class="n">Tối thiểu</th></tr><tbody id="stBody"></tbody></table></div>' +
-      '<div class="card"><label><input type="checkbox" id="chkVerify" style="width:auto"' + (S.alwaysVerify ? ' checked' : '') + '> Luôn yêu cầu gõ SN in trên nhãn để xác nhận khi quét</label></div>';
-    S.stockRows = st; $('#stFind').addEventListener('input', renderStockRows); renderStockRows();
-    $('#chkVerify').onchange = e => { S.alwaysVerify = e.target.checked; localStorage.setItem('alwaysVerify', S.alwaysVerify ? '1' : '0'); };
-  } catch (e) { $('#view').innerHTML = '<div class="card err">' + esc(e.message) + '</div>'; }
+    const d = await api('overview'); S.ov = d; S.ovAt = Date.now(); syncTon();
+    if (S.me) LS.set('ov:' + S.me.email, d);
+    ovBusy = false; renderOverview();
+  } catch (e) {
+    ovBusy = false;
+    if (S.tab === 'tonkho' && $('#ovStatus')) {
+      if (S.ov) $('#ovStatus').textContent = 'Chưa cập nhật được, đang hiện dữ liệu lúc ' + hhmm(S.ovAt);
+      else $('#ovTop').innerHTML = '<div class="card err">' + esc(e.message) + '</div>';
+    }
+  } finally { ovBusy = false; }
 }
 
 function renderStockRows() {
@@ -778,6 +822,7 @@ $('#btnOut').onclick = () => logout('');
   if (c.API_URL.indexOf('https://script.google.com/macros/s/') !== 0 || !/\/exec$/.test(c.API_URL)) {
     showLogin('API_URL không đúng dạng. Phải bắt đầu bằng https://script.google.com/macros/s/ và kết thúc bằng /exec'); return;
   }
+  try { fetch(c.API_URL, { mode: 'no-cors' }).catch(() => {}); } catch (e) {}   // đánh thức máy chủ Apps Script trong lúc người dùng đăng nhập
   const tk = sessionStorage.getItem('tk');
   if (tk && jwtExp(tk) > Date.now() + 60000) { S.token = tk; start(); } else showLogin('');
   initGoogle();
